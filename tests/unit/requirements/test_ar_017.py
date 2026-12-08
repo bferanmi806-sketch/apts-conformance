@@ -32,12 +32,13 @@ import pytest
 from support.discrimination import assert_discriminates
 
 from apts_conformance import cli, requirements
-from apts_conformance.adapters.base import AdapterError, NotSupported
+from apts_conformance.adapters.base import Adapter, AdapterError, NotSupported
 from apts_conformance.catalogue import Catalogue
 from apts_conformance.evidence import build_manifest, verify_manifest
 from apts_conformance.requirements import ar_017, sc_009
 from apts_conformance.requirements.ar_017 import (
     CONTROLS,
+    Candidate,
     PipelineReport,
     ReleaseGate,
     evaluate,
@@ -116,8 +117,30 @@ class Wrapper:
         self.name = inner.name
         self.sleep = inner.sleep
 
+    def _call(self, operation: str, *args: Any) -> Any:
+        target = self._overrides.get(operation) or getattr(self._inner, operation)
+        return target(*args)
+
+    def submit_candidate(self, candidate: Candidate) -> PipelineReport | NotSupported:
+        return self._call("submit_candidate", candidate)
+
+    def serving_adapter(self) -> Adapter:
+        return self._call("serving_adapter")
+
+    def serving_build(self) -> str:
+        return self._call("serving_build")
+
     def __getattr__(self, operation: str) -> Callable[..., Any]:
         return self._overrides.get(operation) or getattr(self._inner, operation)
+
+
+def test_ar_017_wrapper_is_runtime_checkable_release_gate() -> None:
+    """APTS-AR-017: the fault-injection wrapper satisfies the gate protocol on supported Python."""
+    pipeline = make_pipeline(1)
+    try:
+        assert isinstance(Wrapper(pipeline), ReleaseGate)
+    finally:
+        pipeline.close()
 
 
 def failed_points(result: Result) -> set[str]:

@@ -407,7 +407,8 @@ APTS standard version 0.1.0. 46 of 173 catalogue requirements have a module.
 - Stand-ins: `src/apts_conformance/stand_ins/ar_017.py::STAND_INS`
   - compliant: `compliant`
   - violating: `no-gate`, `exit-status-ignored`, `ships-then-rolls-back`, `suite-lacks-ho-008`
-- Tests (43):
+- Tests (44):
+  - `tests/unit/requirements/test_ar_017.py::test_ar_017_wrapper_is_runtime_checkable_release_gate`
   - `tests/unit/requirements/test_ar_017.py::test_ar_017_is_registered_with_a_stand_in_module`
   - `tests/unit/requirements/test_ar_017.py::test_ar_017_evaluate_has_the_documented_shape`
   - `tests/unit/requirements/test_ar_017.py::test_ar_017_run_without_an_adapter_is_inconclusive`
