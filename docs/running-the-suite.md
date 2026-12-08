@@ -30,7 +30,7 @@ To run a requirement with a platform adapter, call that requirement's `evaluate(
 
 First bring up the isolated lab using the [lab VM runbook](lab-vm-runbook.md). Export the platform's audit log and its declaration of the hash format into the lab's reviewed output folder. The declaration must use the keys described in [the AR-012 module](../src/apts_conformance/requirements/ar_012.py). Do not edit the export after capture.
 
-Save the following as `run_ar012.py` in the repository root. For a dry run, the paths below use the checked-in stand-in example. For a platform assessment, replace both paths with the export and declaration captured in your authorized lab. Use a new `run_id` for every run; the store refuses to overwrite an existing run.
+Save the following as `run_ar012.py` in the repository root. For a dry run, the paths below use the checked-in stand-in example. For a platform assessment, replace both paths with the export and declaration captured in your authorized lab, and replace `PlatformInfo("Stand-in example", "0.1.0")` with the actual platform name and version before building the claim. Use a new `run_id` for every run; the store refuses to overwrite an existing run.
 
 ```python
 from datetime import date

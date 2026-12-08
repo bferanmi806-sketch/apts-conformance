@@ -19,6 +19,10 @@ def test_running_the_suite_guide_covers_the_supported_run_and_verification_flow(
     assert "an inconclusive result is not a pass" in lower
     assert "apts-conformance verify" in lower
     assert "expected output" in lower
+    assert (
+        'replace `PlatformInfo("Stand-in example", "0.1.0")` '
+        "with the actual platform name and version"
+    ) in text
 
     for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", text):
         if target.startswith(("https://", "http://", "#")):
