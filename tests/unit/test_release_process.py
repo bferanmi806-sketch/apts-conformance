@@ -237,6 +237,36 @@ def test_notes_hold_the_changelog_section(toy: Path) -> None:
     assert notes.read_text() == "### Added\n\n- First release.\n"
 
 
+def _with_entries(toy: Path, count: int, width: int) -> None:
+    lines = "".join(f"- Entry {n} {'x' * width}\n" for n in range(count))
+    (toy / "CHANGELOG.md").write_text(CHANGELOG.format(version="1.2.3") + "\n" + lines)
+    commit_all(toy, "many entries")
+    git(toy, "tag", "-d", "v1.2.3")
+    git(toy, "tag", "-a", "v1.2.3", "-m", "v1.2.3")
+
+
+def test_notes_that_exceed_the_github_limit_point_to_the_changelog(toy: Path) -> None:
+    _with_entries(toy, 130, 1000)
+    notes = toy.parent / "notes.md"
+    run = rehearse(
+        toy, "--notes", str(notes), env={**_script_env(), "GITHUB_REPOSITORY": "owner/toy"}
+    )
+    assert run.rc == 0, run.text
+    text = notes.read_text()
+    assert len(text) < 1000
+    assert "131 entries" in text
+    assert "https://github.com/owner/toy/blob/v1.2.3/CHANGELOG.md" in text
+
+
+def test_notes_at_the_limit_stay_whole(toy: Path) -> None:
+    _with_entries(toy, 100, 1000)
+    notes = toy.parent / "notes.md"
+    run = rehearse(toy, "--notes", str(notes))
+    assert run.rc == 0, run.text
+    assert 100_000 < len(notes.read_text()) <= 120_000
+    assert "Entry 99" in notes.read_text()
+
+
 def test_the_smoke_runs_from_outside_the_checkout_against_the_wheel(toy: Path) -> None:
     probe = (
         "python -c 'import sys, toyproj; print(toyproj.__file__); "

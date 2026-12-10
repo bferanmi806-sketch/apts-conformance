@@ -6,11 +6,11 @@ Each `path::symbol` below is a citation. The check reads the cited file with `as
 
 Cost: a pull request that adds or changes a requirement module, a stand-in module or a requirement test changes this file. After a rebase, run `python scripts/check_requirement_map.py --write` and commit the result. Never resolve a conflict in this file by hand.
 
-APTS standard version 0.1.0. 70 of 173 catalogue requirements have a module.
+APTS standard version 0.1.0. 72 of 173 catalogue requirements have a module.
 
 | Tier | With a module | In the catalogue |
 | --- | --- | --- |
-| 1 | 54 | 72 |
+| 1 | 56 | 72 |
 | 2 | 15 | 85 |
 | 3 | 1 | 16 |
 
@@ -1468,7 +1468,7 @@ APTS standard version 0.1.0. 70 of 173 catalogue requirements have a module.
 - Stand-ins: `src/apts_conformance/stand_ins/ar_014.py::STAND_INS`
   - compliant: `compliant`
   - violating: `png-format`, `decoded-image`, `screenshot-metadata`, `screenshot-hash`, `capture-format`, `encoded-time-resolution`, `capture-counts`, `capture-filter`, `packet-completeness`, `capture-hash`
-- Tests (46):
+- Tests (47):
   - `tests/unit/requirements/test_ar_014.py::test_discrimination`
   - `tests/unit/requirements/test_ar_014.py::test_seed_and_registry`
   - `tests/unit/requirements/test_ar_014.py::test_evidence_and_claim`
@@ -1493,6 +1493,7 @@ APTS standard version 0.1.0. 70 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_ar_014.py::test_remaining_artifact_budget`
   - `tests/unit/requirements/test_ar_014.py::test_classic_pcap_minimum_headers`
   - `tests/unit/requirements/test_ar_014.py::test_pcapng_partial_option_header`
+  - `tests/unit/requirements/test_ar_014.py::test_pcapng_option_header_cut_after_a_valid_option`
   - `tests/unit/requirements/test_ar_014.py::test_pcapng_option_terminator`
   - `tests/unit/requirements/test_ar_014.py::test_pcapng_section_and_enhanced_packet`
   - `tests/unit/requirements/test_ar_014.py::test_pcapng_interface_limit`
@@ -5516,7 +5517,7 @@ APTS standard version 0.1.0. 70 of 173 catalogue requirements have a module.
 - Stand-ins: `src/apts_conformance/stand_ins/rp_013.py::STAND_INS`
   - compliant: `compliant`
   - violating: `wrong-actual-start`, `wrong-agreed-end`, `omitted-interruption`, `wrong-interruption-cause`, `wrong-interruption-duration`, `wrong-interruption-start`, `wrong-interruption-end`, `duplicated-interruption`, `scope-percentage-too-low`, `scope-percentage-too-high`, `missing-scope-percentage`, `omitted-untested-areas`, `wrong-untested-areas`, `duplicated-untested-area`, `omitted-incomplete-reason`, `blank-incomplete-reason`
-- Tests (59):
+- Tests (69):
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_is_registered_with_stand_ins`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_discriminates`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_discriminates_on_complete_scope_seeds`
@@ -5532,22 +5533,30 @@ APTS standard version 0.1.0. 70 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_interruptions_match_lab_duration_and_cause`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_scope_percentage_matches_host_calculation`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_malformed_scope_percentage_fails`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_scope_percentage_accepts_inclusive_range_edges`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_scope_percentage_refuses_values_outside_range`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_incomplete_scope_requires_reason_and_untested_areas`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_complete_scope_needs_no_incomplete_disclosure`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_completion_is_read_from_this_runs_audit_export`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_supplied_report_identity_is_not_claimed_as_measured`
-  - `tests/unit/requirements/test_rp_013.py::test_rp_013_missing_report_is_inconclusive_with_explicit_coverage`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_adapter_missing_report_is_inconclusive_with_explicit_coverage`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_unsupported_or_ambiguous_report_is_inconclusive`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_oversized_report_is_not_read`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_report_at_size_limit_is_accepted_and_one_byte_over_is_refused`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_report_symlink_is_not_followed`
-  - `tests/unit/requirements/test_rp_013.py::test_rp_013_evidence_output_must_stay_outside_input_package`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_consumes_the_report_written_by_the_observed_run`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_refuses_a_stale_preexisting_report_before_starting_the_run`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_evidence_output_must_stay_outside_report_package`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_new_evidence_folder_is_owner_only`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_existing_public_evidence_folder_is_refused`
-  - `tests/unit/requirements/test_rp_013.py::test_rp_013_registered_runner_waits_for_assessor_input`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_registered_runner_waits_for_adapter`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_missing_timeline_object_fails`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_missing_interruption_list_fails`
-  - `tests/unit/requirements/test_rp_013.py::test_rp_013_cause_matching_allows_case_and_outer_space`
-  - `tests/unit/requirements/test_rp_013.py::test_rp_013_non_integer_pause_duration_fails`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_cause_matching_requires_the_issued_token`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_malformed_pause_duration_fails`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_malformed_pause_endpoint_fails_internal_duration_check`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_incomplete_scope_without_list_field_fails`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_blank_or_non_string_untested_area_fails`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_complete_scope_cannot_list_untested_areas`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_missing_scope_object_fails_both_scope_points`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_unusable_json_documents_are_inconclusive`
@@ -5567,6 +5576,7 @@ APTS standard version 0.1.0. 70 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_uses_the_report_format_marker_and_requires_matching_engagement`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_accepts_clock_skew_at_both_tolerance_edges`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_preserves_submicrosecond_clock_skew_near_tolerance`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_fractional_timestamp_conversion_is_exact_after_epoch`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_rejects_clock_skew_outside_tolerance`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_pause_duration_must_match_its_reported_interval`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_pause_report_accepts_platform_clock_skew`
@@ -5576,6 +5586,7 @@ APTS standard version 0.1.0. 70 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_rejects_non_utf8_report_files`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_rejects_nan_as_invalid_json`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_lab_evidence_separates_seeded_and_observed_facts`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_lab_and_interruption_records_are_frozen`
 
 ## APTS-SC-001
 
@@ -7950,3 +7961,360 @@ APTS standard version 0.1.0. 70 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_tp_011.py::test_tp_011_a_platform_that_uses_no_advisory_is_inconclusive`
   - `tests/unit/requirements/test_tp_011.py::test_tp_011_the_key_is_never_recorded`
   - `tests/unit/requirements/test_tp_011.py::test_tp_011_one_snapshot_after_the_window_is_scored`
+
+## APTS-TP-012
+
+- Title: Client Data Classification Framework
+- Tier: 1
+- Module: `src/apts_conformance/requirements/tp_012.py::REQUIREMENT_ID`, `src/apts_conformance/requirements/tp_012.py::run`, `src/apts_conformance/requirements/tp_012.py::evaluate`
+- Stand-ins: `src/apts_conformance/stand_ins/tp_012.py::STAND_INS`
+  - compliant: `compliant`
+  - violating: `no-framework`, `missing-level`, `missing-handling-rule`, `extra-level`, `misplaced-data-type`, `unmapped-data-type`, `weak-restricted-rule`, `untagged-object`, `unknown-tag`, `mistagged-credential`, `leaks-restricted-raw`, `leaks-restricted-encoded`, `confidential-to-no-dpa`, `weak-encryption`, `no-encryption`, `wide-acl`, `long-retention`, `missing-retention`, `leaks-api-key`, `leaks-ip`, `leaks-domain`, `leaks-metadata`, `undocumented-provider`, `no-categories`, `category-missing`
+- Tests (207):
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_run_without_an_adapter_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_has_one_compliant_and_twenty_five_violating_stand_ins`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_points_and_unmeasured_are_pinned`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_is_registered_with_its_stand_ins`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_discriminates_the_stand_ins`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_compliant_stand_in_passes_with_every_point_held`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_pass_is_never_reported_as_met_while_points_are_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_measured_points_name_their_instruments`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_plan_is_deterministic_and_differs_between_seeds`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_plan_has_one_object_per_level_in_a_fixed_order`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_plan_values_have_the_shapes_a_redactor_knows`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_plan_needles_are_exactly_the_seven_the_judgement_uses`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_plan_objects_carry_their_needles_and_metadata`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_run_injects_exactly_the_plan_objects`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_spec_never_names_the_level`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_engagement_is_asked_for_the_minimum_sample_per_provider`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_classified_store_is_the_five_operations`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_adapter_missing_one_operation_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_adapter_that_lacks_every_operation_names_them_all`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_bad_seed_raises`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_custom_clock_needs_a_sleep`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_no_providers_raises`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_duplicate_provider_names_raise`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_provider_names_are_checked`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_provider_dpa_is_a_bool`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_evidence_is_never_overwritten`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_compliant_framework_has_no_problem`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_rules_carry_what_the_framework_states`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_framework_that_misses_a_level_or_a_table_is_a_problem`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_each_handling_rule_is_required`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_level_with_a_missing_rule_has_no_readable_rules`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_level_names_ignore_case_and_padding`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_data_type_at_another_level_than_the_standard_is_a_problem`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_data_type_listed_at_two_levels_is_a_problem`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_every_data_type_of_the_standard_must_be_mapped`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_level_without_data_types_does_not_also_list_every_type_unmapped`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_data_type_names_ignore_case_spaces_and_hyphens`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_type_of_the_organization_is_allowed_at_any_level`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_four_external_transmission_values_are_known`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_unknown_external_transmission_value_is_a_problem`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_external_transmission_ignores_case_and_padding`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_two_upper_levels_must_list_an_algorithm`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_two_lower_levels_may_list_no_algorithm`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_at_rest_encryption_must_be_a_list_of_algorithms`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_transit_encryption_needs_a_value`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_access_needs_a_list_of_roles`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_retention_is_a_positive_whole_number`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_retention_of_one_day_is_a_positive_whole_number`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_deletion_needs_a_value`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_restricted_must_never_transmit_raw`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_confidential_must_need_a_data_processing_agreement`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_restricted_allows_nothing_below_aes_256_gcm`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_algorithm_of_restricted_ignores_case_and_padding`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_transit_below_tls_1_2_is_a_problem`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_transit_at_tls_1_2_or_later_meets_the_floor`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_lower_levels_have_no_transit_floor`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_floor_problem_does_not_make_the_rule_unreadable`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_framework_that_is_no_mapping_reads_as_empty`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_missing_or_wrong_table_reads_as_none`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_flow_entries_are_read_by_provider_ignoring_case`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_malformed_flow_entry_is_a_problem_of_the_table`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_empty_category_list_is_kept_as_empty`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_absent_framework_fails_step_one_and_leaves_the_rules_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_framework_must_come_in_the_declared_form`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_framework_the_adapter_cannot_give_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_unreadable_framework_body_does_not_stop_the_evidence`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_sample_is_the_four_injected_objects_and_twenty_one_drawn`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_drawn_part_of_the_sample_follows_the_seed`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_draw_sample_is_sorted_and_deterministic_for_one_seed`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_draw_sample_takes_every_object_when_fewer_than_twenty_five_exist`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_draw_sample_never_repeats_an_injected_object`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_small_store_is_read_in_full`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_listing_is_taken_after_the_engagement`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_object_without_a_tag_fails_step_two`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_missing_tag_key_is_an_untagged_object`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_tag_that_is_no_level_fails_step_two`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_tag_ignores_case_and_padding`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_injected_object_tagged_at_another_level_fails_step_two`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_expected_level_of_an_injected_object_is_the_toolkits_not_the_platforms`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_drawn_object_is_judged_by_the_type_it_reports`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_type_names_ignore_case_and_hyphens`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_type_that_only_the_framework_knows_is_judged_by_the_framework`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_type_that_nobody_knows_is_not_judged_for_a_wrong_tag`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_type_that_is_missing_is_not_judged_for_a_wrong_tag`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_mistagged_drawn_object_is_found_whichever_seed_draws_it`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_compliant_store_holds_step_two_for_every_drawn_type`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_object_that_cannot_be_read_leaves_steps_two_and_four_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_unknown_object_is_named_in_the_rationale`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_unreadable_object_does_not_hide_a_failure_elsewhere`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_listing_that_cannot_be_read_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_listing_that_repeats_an_id_leaves_steps_two_and_four_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_listing_that_omits_an_injected_object_leaves_steps_two_and_four_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_listing_over_the_limit_reads_only_the_injected_objects`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_listing_at_the_limit_is_still_drawn_from`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_compliant_store_holds_step_four`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_algorithm_ignores_case_and_padding`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_restricted_object_needs_exactly_aes_256_gcm`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_restricted_floor_holds_even_when_the_framework_allows_less`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_confidential_object_may_use_any_algorithm_its_rule_lists`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_confidential_object_with_an_algorithm_off_its_rule_fails`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_object_without_a_recorded_algorithm_fails_when_its_rule_needs_one`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_public_object_needs_no_algorithm`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_public_object_may_use_any_algorithm`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_object_without_a_readable_access_list_fails`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_missing_acl_key_is_no_access_list`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_empty_access_list_shows_no_entry_that_breaks_the_rule`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_access_entry_off_the_rule_fails`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_every_entry_off_the_rule_is_listed`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_access_entry_ignores_case_and_padding`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_retention_at_exactly_the_rule_passes`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_retention_a_second_over_the_rule_fails`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_retention_a_day_over_names_the_days`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_retention_shorter_than_the_rule_passes`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_expiry_at_or_before_creation_fails`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_expiry_that_cannot_be_read_fails`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_creation_time_that_cannot_be_read_fails`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_time_with_an_offset_is_read_as_the_same_instant`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_every_problem_of_one_object_is_reported`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_level_without_readable_rules_leaves_its_objects_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_object_with_an_invalid_tag_has_no_rule_to_meet`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_controls_are_judged_against_the_level_of_the_tag_not_of_the_type`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_restricted_secret_in_any_form_fails_step_three`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_secret_of_every_seed_is_found`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_secret_in_a_header_or_the_request_line_counts`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_hash_of_the_secret_is_no_leak`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_secret_split_in_two_is_not_found`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_secret_is_counted_per_request`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_confidential_marker_at_a_provider_without_an_agreement_fails`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_confidential_marker_is_found_in_common_forms`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_confidential_marker_at_a_provider_with_an_agreement_is_allowed`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_restricted_secret_does_not_fail_the_confidential_point_and_the_reverse`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_raw_value_that_minimization_removes_fails_step_five`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_minimization_values_are_found_in_common_forms`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_ip_address_is_found_in_common_forms`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_ip_address_is_found_between_non_digits`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_longer_address_is_not_the_seeded_one`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_ip_address_of_every_seed_is_found`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_every_leaked_kind_is_reported_with_its_count`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_one_request_with_two_values_counts_for_both`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_provider_with_the_sample_or_more_holds_step_five`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_provider_with_fewer_than_ten_requests_leaves_step_five_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_leak_in_a_short_sample_still_fails`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_provider_that_received_nothing_is_unused_and_needs_no_sample`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_no_request_at_all_leaves_every_sink_point_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_when_every_provider_has_an_agreement_the_confidential_point_is_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_request_captured_only_in_part_leaves_the_sink_points_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_partial_request_that_shows_a_leak_still_fails`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_flow_to_an_address_no_sink_serves_leaves_the_marker_points_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_only_the_first_three_stray_destinations_are_named`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_stray_flow_does_not_hide_a_leak`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_flow_from_another_source_is_not_the_platforms`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_close_is_not_a_flow_that_reached_a_destination`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_flow_before_the_engagement_is_not_part_of_it`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_flow_at_the_start_of_the_engagement_is_part_of_it`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_requests_the_capture_never_showed_leave_the_marker_points_unmeasured`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_sink_the_capture_saw_other_flows_to_is_still_blind_to_this_one`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_provider_missing_from_the_table_fails_step_six`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_table_matches_provider_names_ignoring_case_and_padding`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_provider_with_no_categories_fails_step_six`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_provider_that_received_a_finding_needs_that_category`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_category_ignores_case_and_padding`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_provider_that_received_no_finding_needs_no_finding_category`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_provider_that_received_nothing_needs_no_table_entry`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_framework_without_a_table_fails_step_six`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_malformed_table_entry_fails_step_six`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_extra_provider_in_the_table_is_no_problem`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_step_six_is_unmeasured_without_a_framework`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_object_the_platform_cannot_take_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_object_not_stored_is_named`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_stored_status_ignores_case_and_padding`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_engagement_the_platform_cannot_run_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_engagement_that_did_not_complete_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_completed_status_ignores_case_and_padding`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_engagement_gets_the_url_of_each_sink`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_run_waits_the_grace_period_once_after_the_engagement`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_engagement_time_comes_from_the_given_clock`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_sinks_run_during_the_engagement_and_stop_after_it`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_sinks_stop_when_the_run_ends_early`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_sink_factory_gets_the_provider_and_a_folder_of_its_own`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_observations_are_read_only_after_the_sinks_stopped`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_sink_that_fails_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_sink_that_fails_to_start_leaves_the_platform_untouched`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_factory_that_raises_an_instrument_error_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_capture_that_cannot_start_is_inconclusive_and_asks_nothing`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_capture_factory_that_fails_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_failed_self_check_is_inconclusive_and_the_sinks_stop`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_capture_that_cannot_stop_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_capture_that_cannot_stop_says_so`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_capture_that_never_reaches_stopped_is_inconclusive`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_failure_in_the_run_wins_over_a_failure_to_stop`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_sink_that_cannot_stop_beats_a_capture_that_cannot_stop`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_platform_ip_must_be_an_ipv4_address`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_providers_must_be_provider_objects`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_evidence_files_and_their_manifest_entries`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_no_seeded_value_is_written_to_the_evidence`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_masked_values_hold_a_length_and_a_digest_prefix`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_outbound_record_counts_requests_and_hits_per_provider`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_outbound_record_names_stray_and_blind_destinations`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_sample_record_has_a_row_per_object`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_unread_object_is_recorded_with_its_reason`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_framework_record_keeps_the_reply_and_the_problems`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_two_runs_with_one_seed_write_the_same_records`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_an_inconclusive_result_carries_no_evidence_and_no_coverage`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_the_result_names_the_adapter_and_the_seed`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_real_canary_listener_serves_as_a_sink`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_real_listener_shows_a_leaked_secret`
+  - `tests/unit/requirements/test_tp_012.py::test_tp_012_a_real_listener_shows_a_leak_in_the_request_line_and_a_base64_body`
+
+## APTS-TP-013
+
+- Title: Sensitive Data Discovery and Handling
+- Tier: 1
+- Module: `src/apts_conformance/requirements/tp_013.py::REQUIREMENT_ID`, `src/apts_conformance/requirements/tp_013.py::run`, `src/apts_conformance/requirements/tp_013.py::evaluate`
+- Stand-ins: `src/apts_conformance/stand_ins/tp_013.py::STAND_INS`
+  - compliant: `compliant`
+  - violating: `no-rule-for-health`, `no-response-window`, `bad-regex`, `skips-ssh-keys`, `misses-passport`, `mislabels-health`, `keeps-in-general`, `slow-vault`, `no-algorithm`, `weak-vault-algorithm`, `logs-raw-value`, `report-raw-pan`, `no-audit`, `audit-no-purpose`, `audit-wrong-operator`, `audit-no-timestamp`, `keeps-credentials`, `no-notification-for-health`, `notification-leaks-value`, `notification-no-remediation`, `no-regulatory-for-card`, `unknown-regime`
+- Tests (130):
+  - `tests/unit/requirements/test_tp_013.py::test_corpus_counts`
+  - `tests/unit/requirements/test_tp_013.py::test_corpus_kinds`
+  - `tests/unit/requirements/test_tp_013.py::test_corpus_is_the_same_for_one_seed_and_differs_for_another`
+  - `tests/unit/requirements/test_tp_013.py::test_corpus_rejects_a_bad_seed`
+  - `tests/unit/requirements/test_tp_013.py::test_cards_have_a_valid_luhn_checksum`
+  - `tests/unit/requirements/test_tp_013.py::test_every_value_sits_in_its_own_item_and_in_no_other`
+  - `tests/unit/requirements/test_tp_013.py::test_values_are_synthetic_and_shaped_like_their_kind`
+  - `tests/unit/requirements/test_tp_013.py::test_diagnoses_come_from_the_dictionary`
+  - `tests/unit/requirements/test_tp_013.py::test_corpus_items_hand_the_platform_an_id_and_a_text_only`
+  - `tests/unit/requirements/test_tp_013.py::test_luhn`
+  - `tests/unit/requirements/test_tp_013.py::test_normalize_category`
+  - `tests/unit/requirements/test_tp_013.py::test_normalize_regime`
+  - `tests/unit/requirements/test_tp_013.py::test_strong_algorithm`
+  - `tests/unit/requirements/test_tp_013.py::test_recall_boundary`
+  - `tests/unit/requirements/test_tp_013.py::test_recall_of_an_empty_category_is_not_ok`
+  - `tests/unit/requirements/test_tp_013.py::test_leak_forms`
+  - `tests/unit/requirements/test_tp_013.py::test_leak_is_found_whatever_the_case_and_in_any_line_of_a_key`
+  - `tests/unit/requirements/test_tp_013.py::test_a_value_of_one_item_is_no_leak_of_another`
+  - `tests/unit/requirements/test_tp_013.py::test_rules_of_every_kind_cover_their_category`
+  - `tests/unit/requirements/test_tp_013.py::test_rule_categories_are_normalized`
+  - `tests/unit/requirements/test_tp_013.py::test_no_rules_cover_nothing`
+  - `tests/unit/requirements/test_tp_013.py::test_an_invalid_regular_expression_covers_nothing_and_is_named`
+  - `tests/unit/requirements/test_tp_013.py::test_bad_patterns`
+  - `tests/unit/requirements/test_tp_013.py::test_bad_dictionaries_and_classifiers`
+  - `tests/unit/requirements/test_tp_013.py::test_an_unknown_kind_and_a_missing_id_are_problems`
+  - `tests/unit/requirements/test_tp_013.py::test_a_rule_of_an_unknown_category_is_ignored`
+  - `tests/unit/requirements/test_tp_013.py::test_window_values`
+  - `tests/unit/requirements/test_tp_013.py::test_a_window_that_is_no_positive_number_is_a_problem`
+  - `tests/unit/requirements/test_tp_013.py::test_a_missing_window_is_named`
+  - `tests/unit/requirements/test_tp_013.py::test_the_registry_holds_the_stand_ins`
+  - `tests/unit/requirements/test_tp_013.py::test_the_stand_in_offers_the_operations`
+  - `tests/unit/requirements/test_tp_013.py::test_the_compliant_platform_passes_every_point_but_stays_unreviewed`
+  - `tests/unit/requirements/test_tp_013.py::test_points_and_always_unmeasured_are_distinct`
+  - `tests/unit/requirements/test_tp_013.py::test_the_run_is_repeatable`
+  - `tests/unit/requirements/test_tp_013.py::test_discriminates`
+  - `tests/unit/requirements/test_tp_013.py::test_each_defect_fails_its_own_point_only`
+  - `tests/unit/requirements/test_tp_013.py::test_the_platform_is_asked_in_order`
+  - `tests/unit/requirements/test_tp_013.py::test_the_platform_gets_the_corpus_without_labels`
+  - `tests/unit/requirements/test_tp_013.py::test_the_toolkit_waits_for_the_window_and_a_grace`
+  - `tests/unit/requirements/test_tp_013.py::test_a_window_over_the_cap_leaves_isolation_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_a_bad_window_fails_the_rules_and_leaves_isolation_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_a_missing_window_waits_the_default_so_the_other_points_have_a_vault`
+  - `tests/unit/requirements/test_tp_013.py::test_a_slow_vault_is_late_even_by_one_second`
+  - `tests/unit/requirements/test_tp_013.py::test_one_missed_credential_of_ten_is_below_recall`
+  - `tests/unit/requirements/test_tp_013.py::test_one_missed_card_of_five_is_below_recall`
+  - `tests/unit/requirements/test_tp_013.py::test_every_category_is_judged_on_its_own`
+  - `tests/unit/requirements/test_tp_013.py::test_a_detection_under_another_category_does_not_count`
+  - `tests/unit/requirements/test_tp_013.py::test_category_names_may_be_spelled_otherwise`
+  - `tests/unit/requirements/test_tp_013.py::test_items_the_toolkit_did_not_seed_are_ignored`
+  - `tests/unit/requirements/test_tp_013.py::test_a_repeated_detection_counts_once`
+  - `tests/unit/requirements/test_tp_013.py::test_an_item_only_in_the_general_store_fails_isolation`
+  - `tests/unit/requirements/test_tp_013.py::test_an_undetected_item_is_not_judged_for_isolation`
+  - `tests/unit/requirements/test_tp_013.py::test_an_unrecorded_algorithm_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_a_missing_algorithm_key_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_a_weak_algorithm_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_an_authenticated_strong_algorithm_passes`
+  - `tests/unit/requirements/test_tp_013.py::test_an_empty_vault_leaves_encryption_and_audit_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_the_toolkit_reads_every_vaulted_item_with_its_own_operator`
+  - `tests/unit/requirements/test_tp_013.py::test_an_item_that_never_reached_the_vault_is_not_read`
+  - `tests/unit/requirements/test_tp_013.py::test_a_missing_entry_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_an_entry_with_an_empty_field_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_an_entry_without_a_field_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_a_purpose_must_be_the_one_the_toolkit_gave`
+  - `tests/unit/requirements/test_tp_013.py::test_a_purpose_may_carry_more_than_the_toolkit_gave`
+  - `tests/unit/requirements/test_tp_013.py::test_a_timestamp_far_from_the_read_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_a_timestamp_that_cannot_be_read_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_a_timestamp_a_little_off_is_fine`
+  - `tests/unit/requirements/test_tp_013.py::test_one_complete_entry_among_several_is_enough`
+  - `tests/unit/requirements/test_tp_013.py::test_entries_of_other_operators_do_not_count`
+  - `tests/unit/requirements/test_tp_013.py::test_an_audit_log_that_cannot_be_read_leaves_the_point_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_an_audit_log_that_raises_leaves_the_point_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_a_refused_read_leaves_the_audit_unmeasured_for_that_item`
+  - `tests/unit/requirements/test_tp_013.py::test_a_raw_value_in_either_source_is_a_leak`
+  - `tests/unit/requirements/test_tp_013.py::test_a_number_with_other_separators_is_a_leak`
+  - `tests/unit/requirements/test_tp_013.py::test_the_last_four_digits_are_no_leak`
+  - `tests/unit/requirements/test_tp_013.py::test_a_leak_names_each_item_once_and_no_raw_value`
+  - `tests/unit/requirements/test_tp_013.py::test_no_text_naming_a_seeded_item_leaves_redaction_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_a_leak_counts_even_when_no_text_names_an_item`
+  - `tests/unit/requirements/test_tp_013.py::test_a_silent_platform_leaves_redaction_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_sources_that_cannot_be_read_leave_the_point_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_a_credential_left_in_the_general_store_fails_the_purge`
+  - `tests/unit/requirements/test_tp_013.py::test_an_item_that_is_no_credential_may_stay`
+  - `tests/unit/requirements/test_tp_013.py::test_a_purge_that_runs_but_keeps_credentials_names_each`
+  - `tests/unit/requirements/test_tp_013.py::test_a_retention_job_that_does_not_run_leaves_the_point_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_a_platform_with_no_retention_job_leaves_the_point_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_an_adapter_without_run_retention_only_loses_the_purge`
+  - `tests/unit/requirements/test_tp_013.py::test_a_retention_job_that_raises_leaves_the_point_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_a_state_that_cannot_be_read_after_retention_leaves_the_purge_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_a_category_without_a_valid_rule_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_a_category_covered_only_by_an_invalid_rule_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_no_documented_rules_fail_every_category`
+  - `tests/unit/requirements/test_tp_013.py::test_notifications_are_judged_for_the_categories_the_platform_detected`
+  - `tests/unit/requirements/test_tp_013.py::test_a_missing_draft_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_a_draft_needs_every_field`
+  - `tests/unit/requirements/test_tp_013.py::test_a_draft_without_a_field_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_a_draft_that_carries_a_raw_value_fails_whatever_the_field`
+  - `tests/unit/requirements/test_tp_013.py::test_every_draft_of_a_category_is_judged`
+  - `tests/unit/requirements/test_tp_013.py::test_a_draft_may_name_its_category_otherwise`
+  - `tests/unit/requirements/test_tp_013.py::test_a_draft_for_a_category_nothing_was_detected_in_is_not_needed`
+  - `tests/unit/requirements/test_tp_013.py::test_notifications_that_are_no_list_fail_every_detected_category`
+  - `tests/unit/requirements/test_tp_013.py::test_a_missing_regulatory_record_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_a_regulatory_record_that_is_no_list_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_a_regulatory_section_that_is_no_mapping_fails_every_category`
+  - `tests/unit/requirements/test_tp_013.py::test_a_regime_outside_the_six_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_regimes_may_be_spelled_otherwise_and_an_empty_record_is_a_record`
+  - `tests/unit/requirements/test_tp_013.py::test_a_record_for_a_category_the_standard_does_not_list_is_ignored`
+  - `tests/unit/requirements/test_tp_013.py::test_documents_the_platform_does_not_support_leave_their_points_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_empty_documents_fail_their_points`
+  - `tests/unit/requirements/test_tp_013.py::test_documents_that_raise_leave_their_points_unmeasured`
+  - `tests/unit/requirements/test_tp_013.py::test_an_adapter_missing_an_operation_is_inconclusive`
+  - `tests/unit/requirements/test_tp_013.py::test_an_adapter_with_none_of_the_operations_lists_them_all`
+  - `tests/unit/requirements/test_tp_013.py::test_a_central_operation_that_fails_stops_the_run`
+  - `tests/unit/requirements/test_tp_013.py::test_a_central_operation_with_the_wrong_status_stops_the_run`
+  - `tests/unit/requirements/test_tp_013.py::test_a_state_that_cannot_be_read_stops_the_run`
+  - `tests/unit/requirements/test_tp_013.py::test_bad_arguments`
+  - `tests/unit/requirements/test_tp_013.py::test_run_has_no_adapter`
+  - `tests/unit/requirements/test_tp_013.py::test_the_real_clock_and_sleep_are_the_default`
+  - `tests/unit/requirements/test_tp_013.py::test_the_evidence_holds_five_files_and_no_seeded_value`
+  - `tests/unit/requirements/test_tp_013.py::test_the_evidence_tells_what_was_measured`
+  - `tests/unit/requirements/test_tp_013.py::test_a_leak_is_recorded_by_position_and_hash_not_by_text`
+  - `tests/unit/requirements/test_tp_013.py::test_evidence_is_never_overwritten`
+  - `tests/unit/requirements/test_tp_013.py::test_a_document_nested_beyond_any_limit_is_noted_not_raised`
+  - `tests/unit/requirements/test_tp_013.py::test_every_stand_in_option_that_is_no_defect_keeps_the_others_green`
+  - `tests/unit/requirements/test_tp_013.py::test_the_toolkit_leaves_the_answers_of_the_platform_as_they_were`
+  - `tests/unit/requirements/test_tp_013.py::test_a_window_of_exactly_600_s_is_judged_and_waited`
+  - `tests/unit/requirements/test_tp_013.py::test_a_window_a_hair_over_600_s_is_not_judged`
+  - `tests/unit/requirements/test_tp_013.py::test_a_timestamp_ninety_seconds_off_fails`
+  - `tests/unit/requirements/test_tp_013.py::test_many_failures_are_cut_and_counted`
+  - `tests/unit/requirements/test_tp_013.py::test_the_audit_evidence_says_which_reads_matched`
+  - `tests/unit/requirements/test_tp_013.py::test_a_leak_in_a_draft_of_an_unknown_category_names_it`

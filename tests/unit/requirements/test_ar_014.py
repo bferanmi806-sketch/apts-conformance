@@ -408,6 +408,13 @@ def test_pcapng_partial_option_header(length):
         ar_014._options(bytes(length), "<")
 
 
+@pytest.mark.parametrize("extra", [1, 2, 3])
+def test_pcapng_option_header_cut_after_a_valid_option(extra):
+    option = struct.pack("<HHB", 2, 1, 7) + bytes(3)
+    with pytest.raises(ValueError, match="short PCAPNG option header"):
+        ar_014._options(option + bytes(extra), "<")
+
+
 def test_pcapng_option_terminator():
     option = struct.pack("<HHB", 9, 1, 7) + bytes(3)
     for tail in (b"", bytes(4)):

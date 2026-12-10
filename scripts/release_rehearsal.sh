@@ -12,7 +12,9 @@
 #   --main-ref REF the ref HEAD must be an ancestor of (default: origin/main)
 #   --smoke CMD    run with bash from outside the checkout, with the installed wheel's bin
 #                  directory first on PATH (default: apts-conformance verify-catalogue)
-#   --notes FILE   write the CHANGELOG section of the release to FILE
+#   --notes FILE   write the CHANGELOG section of the release to FILE; a section of more than
+#                  120 000 bytes (GitHub refuses a release body over 125 000 characters) is
+#                  replaced by a short note that points to CHANGELOG.md at the tag
 #
 # Eight steps run in order. Each prints one `PASS n/8 name` or `FAIL n/8 name: cause` line
 # and the first failure stops the run:
@@ -160,6 +162,15 @@ shopt -u nullglob dotglob
 if [[ -n "$notes" ]]; then
     # Command substitution already dropped the trailing blank lines; drop the leading ones.
     printf '%s\n' "$section" | sed -e '/./,$!d' > "$notes" || fail "changelog" "cannot write $notes"
+    notes_bytes="$(wc -c < "$notes")"
+    if [[ "$notes_bytes" -gt 120000 ]]; then
+        where="CHANGELOG.md at the tag $tag"
+        if [[ -n "${GITHUB_REPOSITORY:-}" ]]; then
+            where="$where (https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/CHANGELOG.md)"
+        fi
+        printf 'This release has %s entries, more than a GitHub release page can hold. Read them in %s.\n' \
+            "$entries" "$where" > "$notes" || fail "changelog" "cannot write $notes"
+    fi
 fi
 pass "changelog: [$version] has $entries entr(y/ies), [Unreleased] is empty, no fragment left"
 
