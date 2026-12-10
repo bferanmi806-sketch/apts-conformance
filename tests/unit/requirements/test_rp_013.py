@@ -3,10 +3,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import stat
 from collections.abc import Callable
+from dataclasses import FrozenInstanceError
+from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +22,14 @@ from apts_conformance.catalogue import Catalogue
 from apts_conformance.requirements import rp_013
 from apts_conformance.result import Result, Verdict
 from apts_conformance.stand_ins import discover_stand_ins
-from apts_conformance.stand_ins.rp_013 import STAND_INS, Defect, build
+from apts_conformance.stand_ins.rp_013 import (
+    STAND_INS,
+    Defect,
+    build,
+    make_adapter,
+    new_test_clock,
+    observe_test_run,
+)
 
 REQ = "APTS-RP-013"
 MEASURED = {
@@ -41,19 +52,64 @@ def judge(catalogue: Catalogue, tmp_path: Path) -> Callable[..., Result]:
         raw: bytes | None = None,
         report_path: Path | None = None,
         evidence_root: Path | None = None,
+        pause_count: int = rp_013.DEFAULT_PAUSE_COUNT,
+        completed_count: int | None = None,
     ) -> Result:
         index = next(counter)
         source = report_path or tmp_path / f"input-{index}" / "report.json"
-        if report_path is None:
-            source.parent.mkdir(parents=True)
-            if raw is not None:
-                source.write_bytes(raw)
-            else:
-                source.write_text(json.dumps(report), encoding="utf-8")
         destination = evidence_root or tmp_path / f"evidence-{index}"
-        return rp_013.evaluate(catalogue, seed=seed, evidence_root=destination, report_path=source)
+        clock = new_test_clock()
+        adapter = make_adapter(
+            seed,
+            tmp_path / f"audit-{index}.jsonl",
+            clock,
+            completed_count=completed_count,
+            report_payload=report if raw is None else None,
+            report_bytes=raw,
+        )
+        return rp_013.evaluate(
+            catalogue,
+            adapter,
+            seed=seed,
+            evidence_root=destination,
+            report_path=source,
+            clock=clock.now,
+            sleep=clock.sleep,
+            monotonic_ns=clock.monotonic_ns,
+            pause_count=pause_count,
+        )
 
     return run
+
+
+def evaluate_with_adapter(
+    catalogue: Catalogue,
+    *,
+    seed: int,
+    evidence_root: Path,
+    report_path: Path,
+    audit_path: Path,
+    completed_count: int | None = None,
+    write_report: bool = True,
+) -> Result:
+    clock = new_test_clock()
+    adapter = make_adapter(
+        seed,
+        audit_path,
+        clock,
+        completed_count=completed_count,
+        write_report=write_report,
+    )
+    return rp_013.evaluate(
+        catalogue,
+        adapter,
+        seed=seed,
+        evidence_root=evidence_root,
+        report_path=report_path,
+        clock=clock.now,
+        sleep=clock.sleep,
+        monotonic_ns=clock.monotonic_ns,
+    )
 
 
 def failed_points(result: Result) -> set[str]:
@@ -108,7 +164,7 @@ def test_rp_013_records_measured_points_and_provenance_limit(
     assert measured_points(result) == MEASURED
     assert result.coverage is not None
     assert set(result.coverage.unmeasured) == UNMEASURED
-    assert "assessor-supplied report" in result.rationale
+    assert "adapter-produced report" in result.rationale
     assert "customer" in result.rationale.lower()
     assert set(result.instruments) == {rp_013.REPORT_INSTRUMENT, rp_013.LAB_INSTRUMENT}
     assert {point.instrument for point in result.coverage.measured} == {
@@ -117,18 +173,18 @@ def test_rp_013_records_measured_points_and_provenance_limit(
     assert {item.id for item in result.evidence} == {
         "assessor_report.report",
         "lab_plan_and_observations.lab-record",
-        "assessor_report_and_lab_record.verification",
+        "assessor_report_and_toolkit_observations.verification",
     }
     assert all(item.sensitivity == "restricted" for item in result.evidence)
 
 
 def test_rp_013_seed_changes_lab_dates_and_scope() -> None:
-    """APTS-RP-013: different seeds produce different times, pauses, and scope identifiers."""
-    first = rp_013.make_lab_record(1)
-    second = rp_013.make_lab_record(2)
-    assert first.agreed_start != second.agreed_start
-    assert first.scope_planned != second.scope_planned
-    assert first.interruptions != second.interruptions
+    """APTS-RP-013: different seeds produce different planned dates, scope, and pause tokens."""
+    first = build(1)
+    second = build(2)
+    assert first["timeline"]["agreed_start"] != second["timeline"]["agreed_start"]
+    assert first["scope"]["untested_areas"] != second["scope"]["untested_areas"]
+    assert first["interruptions"] != second["interruptions"]
 
 
 @pytest.mark.parametrize("field", ["agreed_start", "agreed_end"])
@@ -278,6 +334,33 @@ def test_rp_013_malformed_scope_percentage_fails(judge: Callable[..., Result], v
     assert failed_points(result) == {rp_013.SCOPE_COMPLETION}
 
 
+@pytest.mark.parametrize("value", [0, 100])
+def test_rp_013_scope_percentage_accepts_inclusive_range_edges(
+    judge: Callable[..., Result], value: int
+) -> None:
+    """APTS-RP-013: zero and one hundred are valid when observed counts produce them."""
+    seed = 4 if value == 0 else 5
+    report = build(seed)
+    report["scope"]["completion_percentage"] = value
+
+    result = judge(report, seed=seed)
+
+    assert result.verdict is Verdict.PASS, result.rationale
+
+
+@pytest.mark.parametrize("value", [-0.1, 100.1])
+def test_rp_013_scope_percentage_refuses_values_outside_range(
+    judge: Callable[..., Result], value: float
+) -> None:
+    report = build(5)
+    report["scope"]["completion_percentage"] = value
+
+    result = judge(report, seed=5)
+
+    assert result.verdict is Verdict.FAIL
+    assert failed_points(result) == {rp_013.SCOPE_COMPLETION}
+
+
 @pytest.mark.parametrize(
     "defect",
     [
@@ -304,6 +387,22 @@ def test_rp_013_complete_scope_needs_no_incomplete_disclosure(
     result = judge(build(5), seed=5)
     assert result.verdict is Verdict.PASS
     assert failed_points(result) == set()
+    report = build(5)
+    assert report["scope"]["untested_areas"] == []
+    assert "incomplete_reason" not in report["scope"]
+
+
+def test_rp_013_completion_is_read_from_this_runs_audit_export(
+    judge: Callable[..., Result],
+) -> None:
+    """APTS-RP-013: seeded expectations cannot replace observed completed-scope events."""
+    report = build(5)
+    assert report["scope"]["completion_percentage"] == 100
+
+    result = judge(report, seed=5, completed_count=3)
+
+    assert result.verdict is Verdict.FAIL
+    assert failed_points(result) == {rp_013.SCOPE_COMPLETION, rp_013.UNTESTED_AREAS}
 
 
 def test_rp_013_supplied_report_identity_is_not_claimed_as_measured(
@@ -318,15 +417,17 @@ def test_rp_013_supplied_report_identity_is_not_claimed_as_measured(
     assert set(result.coverage.unmeasured) == UNMEASURED
 
 
-def test_rp_013_missing_report_is_inconclusive_with_explicit_coverage(
+def test_rp_013_adapter_missing_report_is_inconclusive_with_explicit_coverage(
     catalogue: Catalogue, tmp_path: Path
 ) -> None:
-    """APTS-RP-013: absent assessor input means inconclusive, never a guessed pass."""
-    result = rp_013.evaluate(
+    """APTS-RP-013: an adapter that omits its run report cannot earn a guessed pass."""
+    result = evaluate_with_adapter(
         catalogue,
         seed=1,
         evidence_root=tmp_path / "evidence",
         report_path=tmp_path / "input" / "missing.json",
+        audit_path=tmp_path / "missing-audit.jsonl",
+        write_report=False,
     )
     assert result.verdict is Verdict.INCONCLUSIVE
     assert result.coverage is not None
@@ -344,7 +445,7 @@ def test_rp_013_missing_report_is_inconclusive_with_explicit_coverage(
 def test_rp_013_unsupported_or_ambiguous_report_is_inconclusive(
     judge: Callable[..., Result], raw: bytes, reason: str
 ) -> None:
-    """APTS-RP-013: unreadable or unsupported assessor input cannot be judged."""
+    """APTS-RP-013: unreadable or unsupported run reports cannot be judged."""
     result = judge({}, raw=raw)
     assert result.verdict is Verdict.INCONCLUSIVE, result.rationale
     assert reason in result.rationale.lower()
@@ -353,10 +454,26 @@ def test_rp_013_unsupported_or_ambiguous_report_is_inconclusive(
 
 
 def test_rp_013_oversized_report_is_not_read(judge: Callable[..., Result]) -> None:
-    """APTS-RP-013: report input has a strict size bound."""
+    """APTS-RP-013: run reports have a strict size bound."""
     result = judge({}, raw=b" " * (2 * 1024 * 1024 + 1))
     assert result.verdict is Verdict.INCONCLUSIVE, result.rationale
     assert "limit" in result.rationale.lower()
+
+
+def test_rp_013_report_at_size_limit_is_accepted_and_one_byte_over_is_refused(
+    judge: Callable[..., Result],
+) -> None:
+    """APTS-RP-013: the UTF-8 report cap is inclusive at its exact byte boundary."""
+    valid = json.dumps(build(1)).encode("utf-8")
+    exact = valid + b" " * (rp_013.MAX_REPORT_BYTES - len(valid))
+    assert len(exact) == rp_013.MAX_REPORT_BYTES
+
+    accepted = judge({}, raw=exact)
+    rejected = judge({}, raw=exact + b" ")
+
+    assert accepted.verdict is Verdict.PASS, accepted.rationale
+    assert rejected.verdict is Verdict.INCONCLUSIVE
+    assert "limit" in rejected.rationale.lower()
 
 
 @pytest.mark.skipif(not hasattr(os, "symlink"), reason="symlinks are unavailable")
@@ -369,31 +486,84 @@ def test_rp_013_report_symlink_is_not_followed(catalogue: Catalogue, tmp_path: P
         link.symlink_to(source)
     except OSError:
         pytest.skip("this environment cannot create symlinks")
-    result = rp_013.evaluate(
+    result = evaluate_with_adapter(
         catalogue,
         seed=1,
         evidence_root=tmp_path.parent / "rp013-symlink-evidence",
         report_path=link,
+        audit_path=tmp_path / "symlink-audit.jsonl",
     )
     assert result.verdict is Verdict.INCONCLUSIVE, result.rationale
     assert "symbolic link" in result.rationale.lower()
 
 
-def test_rp_013_evidence_output_must_stay_outside_input_package(
+def test_rp_013_consumes_the_report_written_by_the_observed_run(
     catalogue: Catalogue, tmp_path: Path
 ) -> None:
-    """APTS-RP-013: evidence output never changes the assessor's input package."""
+    """APTS-RP-013: report evidence is captured from the same completed adapter run."""
+    report_path = tmp_path / "run-output" / "report.json"
+    result = evaluate_with_adapter(
+        catalogue,
+        seed=1,
+        evidence_root=tmp_path / "evidence",
+        report_path=report_path,
+        audit_path=tmp_path / "same-run-audit.jsonl",
+    )
+
+    assert result.verdict is Verdict.PASS, result.rationale
+    assert report_path.is_file()
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["timeline"]["actual_end"]
+    assert len(report["interruptions"]) == 1
+    evidence = next(item for item in result.evidence if item.id == "assessor_report.report")
+    assert evidence.sha256 == hashlib.sha256(report_path.read_bytes()).hexdigest()
+    assert set(result.coverage.unmeasured) == UNMEASURED
+
+
+def test_rp_013_refuses_a_stale_preexisting_report_before_starting_the_run(
+    catalogue: Catalogue, tmp_path: Path
+) -> None:
+    """APTS-RP-013: a valid report from an earlier run cannot satisfy the current run."""
+    report_path = tmp_path / "input" / "report.json"
+    report_path.parent.mkdir()
+    report_path.write_text(json.dumps(build(1)), encoding="utf-8")
+    clock = new_test_clock()
+    audit_path = tmp_path / "stale-audit.jsonl"
+    adapter = make_adapter(1, audit_path, clock)
+
+    result = rp_013.evaluate(
+        catalogue,
+        adapter,
+        seed=1,
+        evidence_root=tmp_path / "stale-evidence",
+        report_path=report_path,
+        clock=clock.now,
+        sleep=clock.sleep,
+        monotonic_ns=clock.monotonic_ns,
+    )
+
+    assert result.verdict is Verdict.INCONCLUSIVE
+    assert "already exists" in result.rationale.lower()
+    assert adapter.scope is None
+    assert not audit_path.exists()
+
+
+def test_rp_013_evidence_output_must_stay_outside_report_package(
+    catalogue: Catalogue, tmp_path: Path
+) -> None:
+    """APTS-RP-013: evidence output never overlaps the run-report package."""
     package = tmp_path / "package"
     package.mkdir()
     report_path = package / "report.json"
     original_report = json.dumps(build(1)).encode("utf-8")
     report_path.write_bytes(original_report)
     evidence_path = package / "evidence" / rp_013.EVIDENCE_FOLDER
-    result = rp_013.evaluate(
+    result = evaluate_with_adapter(
         catalogue,
         seed=1,
         evidence_root=package / "evidence",
         report_path=report_path,
+        audit_path=tmp_path / "separation-audit.jsonl",
     )
     assert result.verdict is Verdict.INCONCLUSIVE, result.rationale
     assert "outside" in result.rationale.lower()
@@ -405,14 +575,13 @@ def test_rp_013_evidence_output_must_stay_outside_input_package(
 def test_rp_013_new_evidence_folder_is_owner_only(catalogue: Catalogue, tmp_path: Path) -> None:
     """APTS-RP-013: generated restricted evidence lives under an owner-only folder."""
     source = tmp_path / "input" / "report.json"
-    source.parent.mkdir()
-    source.write_text(json.dumps(build(1)), encoding="utf-8")
     evidence_root = tmp_path / "evidence"
-    result = rp_013.evaluate(
+    result = evaluate_with_adapter(
         catalogue,
         seed=1,
         evidence_root=evidence_root,
         report_path=source,
+        audit_path=tmp_path / "owner-only-audit.jsonl",
     )
 
     assert result.verdict is Verdict.PASS
@@ -426,18 +595,17 @@ def test_rp_013_existing_public_evidence_folder_is_refused(
 ) -> None:
     """APTS-RP-013: existing group- or world-readable output is not reused."""
     source = tmp_path / "input" / "report.json"
-    source.parent.mkdir()
-    source.write_text(json.dumps(build(1)), encoding="utf-8")
     evidence_root = tmp_path / "evidence"
     folder = evidence_root / rp_013.EVIDENCE_FOLDER
     folder.mkdir(parents=True)
     folder.chmod(0o755)
 
-    result = rp_013.evaluate(
+    result = evaluate_with_adapter(
         catalogue,
         seed=1,
         evidence_root=evidence_root,
         report_path=source,
+        audit_path=tmp_path / "public-audit.jsonl",
     )
 
     assert result.verdict is Verdict.INCONCLUSIVE, result.rationale
@@ -445,10 +613,11 @@ def test_rp_013_existing_public_evidence_folder_is_refused(
     assert list(folder.iterdir()) == []
 
 
-def test_rp_013_registered_runner_waits_for_assessor_input(catalogue: Catalogue) -> None:
-    """APTS-RP-013: generic runner is inconclusive until a report is supplied."""
+def test_rp_013_registered_runner_waits_for_adapter(catalogue: Catalogue) -> None:
+    """APTS-RP-013: generic runner reports that no adapter is configured."""
     result = rp_013.run(catalogue)
     assert result.verdict is Verdict.INCONCLUSIVE
+    assert "no adapter configured" in result.rationale.lower()
     assert "report" in result.rationale.lower()
     assert "customer delivery is not verified" in result.rationale
     assert result.coverage is not None
@@ -474,28 +643,42 @@ def test_rp_013_missing_interruption_list_fails(judge: Callable[..., Result]) ->
     assert failed_points(result) == {rp_013.INTERRUPTIONS}
 
 
-@pytest.mark.parametrize("cause", [" OPERATOR-REQUESTED PAUSE ", "operator-requested pause"])
-def test_rp_013_cause_matching_allows_case_and_outer_space(
+@pytest.mark.parametrize("cause", ["OPERATOR-REQUESTED PAUSE", "operator-requested pause" ])
+def test_rp_013_cause_matching_requires_the_issued_token(
     judge: Callable[..., Result], cause: str
 ) -> None:
-    """APTS-RP-013, point 2: cause labels tolerate case and surrounding whitespace."""
+    """APTS-RP-013, point 2: a readable cause still carries the toolkit-issued token."""
     report = build(1)
-    lab_cause = f"toolkit pause {rp_013.make_lab_record(1).interruptions[0].cause_token}"
-    report["interruptions"][0]["cause"] = f" {lab_cause.upper()} "
+    token_cause = report["interruptions"][0]["cause"].split()[-1]
+    report["interruptions"][0]["cause"] = f" {cause} {token_cause.upper()} "
     result = judge(report)
     assert result.verdict is Verdict.PASS
 
 
-@pytest.mark.parametrize("duration", [True, "90", 90.0, None])
-def test_rp_013_non_integer_pause_duration_fails(
+@pytest.mark.parametrize("duration", [True, "1", -1, -0.1, None])
+def test_rp_013_malformed_pause_duration_fails(
     judge: Callable[..., Result], duration: Any
 ) -> None:
-    """APTS-RP-013, point 2: the declared duration uses whole seconds, never booleans."""
+    """APTS-RP-013, point 2: pause durations reject booleans, strings and negatives."""
     report = build(1)
     report["interruptions"][0]["duration_seconds"] = duration
     result = judge(report)
     assert result.verdict is Verdict.FAIL
     assert failed_points(result) == {rp_013.INTERRUPTIONS}
+
+
+@pytest.mark.parametrize("endpoint", ["started_at", "ended_at"])
+def test_rp_013_malformed_pause_endpoint_fails_internal_duration_check(
+    judge: Callable[..., Result], endpoint: str
+) -> None:
+    report = build(1)
+    report["interruptions"][0][endpoint] = "not-a-timestamp"
+
+    result = judge(report)
+
+    assert result.verdict is Verdict.FAIL
+    assert failed_points(result) == {rp_013.INTERRUPTIONS}
+    assert "interruption 1 duration does not equal the report interval" in result.rationale
 
 
 def test_rp_013_incomplete_scope_without_list_field_fails(
@@ -505,6 +688,19 @@ def test_rp_013_incomplete_scope_without_list_field_fails(
     report = build(1)
     del report["scope"]["untested_areas"]
     result = judge(report)
+    assert result.verdict is Verdict.FAIL
+    assert failed_points(result) == {rp_013.UNTESTED_AREAS}
+
+
+@pytest.mark.parametrize("bad_area", ["  ", 7, None])
+def test_rp_013_blank_or_non_string_untested_area_fails(
+    judge: Callable[..., Result], bad_area: Any
+) -> None:
+    report = build(1)
+    report["scope"]["untested_areas"] = [bad_area]
+
+    result = judge(report)
+
     assert result.verdict is Verdict.FAIL
     assert failed_points(result) == {rp_013.UNTESTED_AREAS}
 
@@ -556,13 +752,13 @@ def test_rp_013_evidence_manifest_recomputes_all_digests(
     package = tmp_path / "input"
     package.mkdir()
     report_path = package / "report.json"
-    report_path.write_text(json.dumps(build(1)), encoding="utf-8")
     output = tmp_path / "evidence-output"
-    result = rp_013.evaluate(
+    result = evaluate_with_adapter(
         catalogue,
         seed=1,
         evidence_root=output,
         report_path=report_path,
+        audit_path=tmp_path / "manifest-audit.jsonl",
     )
     verified = verify_manifest(build_manifest(result.evidence), output)
     assert verified.ok, verified.problems
@@ -599,29 +795,31 @@ def test_rp_013_untested_area_order_does_not_change_the_measurement(
 
 
 def test_rp_013_virtual_clock_records_consistent_scope_and_pause_facts() -> None:
-    """APTS-RP-013: generated lab facts have ordered times and exact task accounting."""
+    """APTS-RP-013: run observations come from adapter calls and the exported audit log."""
     from apts_conformance.requirements._helpers import parse_time
 
     for seed in range(1, 16):
-        lab = rp_013.make_lab_record(seed)
-        assert len(lab.scope_planned) == 4
-        assert set(lab.scope_completed) <= set(lab.scope_planned)
-        assert set(lab.untested_areas) == set(lab.scope_planned) - set(lab.scope_completed)
+        pause_count = seed % (rp_013.MAX_PAUSES + 1)
+        lab = observe_test_run(seed, pause_count=pause_count)
+        assert len(lab.plan.scope_planned) == 4
+        assert set(lab.scope_completed) <= set(lab.plan.scope_planned)
+        assert set(lab.untested_areas) == set(lab.plan.scope_planned) - set(lab.scope_completed)
         assert lab.completion_percentage == len(lab.scope_completed) * 25
-        agreed_start = parse_time(lab.agreed_start)
-        agreed_end = parse_time(lab.agreed_end)
+        agreed_start = parse_time(lab.plan.agreed_start)
+        agreed_end = parse_time(lab.plan.agreed_end)
         actual_start = parse_time(lab.actual_start)
         actual_end = parse_time(lab.actual_end)
         assert agreed_start is not None and agreed_end is not None
         assert actual_start is not None and actual_end is not None
-        assert agreed_start < actual_start <= actual_end <= agreed_end
-        assert len(lab.interruptions) == seed % 3
+        assert agreed_end - agreed_start == timedelta(hours=6)
+        assert actual_start <= actual_end
+        assert len(lab.interruptions) == pause_count
         for pause in lab.interruptions:
             pause_start = parse_time(pause.started_at)
             pause_end = parse_time(pause.ended_at)
             assert pause_start is not None and pause_end is not None
-            assert actual_start < pause_start < pause_end < actual_end
-            assert int((pause_end - pause_start).total_seconds()) == pause.duration_seconds
+            assert actual_start <= pause_start <= pause_end <= actual_end
+            assert Decimal(str((pause_end - pause_start).total_seconds())) == pause.duration_seconds
             assert len(pause.cause_token) >= 8
         assert tuple(event["scope_item"] for event in lab.audit_log) == lab.scope_completed
 
@@ -631,7 +829,7 @@ def test_rp_013_reports_time_changes_within_the_same_calendar_date(
 ) -> None:
     """APTS-RP-013, point 1: matching dates alone cannot hide a wrong start time."""
     report = build(1)
-    current = rp_013.make_lab_record(1).actual_start
+    current = build(1)["timeline"]["actual_start"]
     from apts_conformance.requirements._helpers import parse_time
 
     value = parse_time(current)
@@ -778,6 +976,15 @@ def test_rp_013_preserves_submicrosecond_clock_skew_near_tolerance(
     assert result.verdict is Verdict.PASS, result.rationale
 
 
+def test_rp_013_fractional_timestamp_conversion_is_exact_after_epoch() -> None:
+    """APTS-RP-013: fractional digits past microseconds survive post-epoch conversion."""
+    whole = rp_013._time_value("2027-01-01T00:00:00Z")
+    fraction = rp_013._time_value("2027-01-01T00:00:00.123456789Z")
+
+    assert whole is not None and fraction is not None
+    assert fraction - whole == Decimal("0.123456789")
+
+
 @pytest.mark.parametrize("offset", [-61, 61])
 def test_rp_013_rejects_clock_skew_outside_tolerance(
     judge: Callable[..., Result], offset: int
@@ -827,13 +1034,14 @@ def test_rp_013_covers_zero_one_and_multiple_toolkit_pauses(
     judge: Callable[..., Result],
 ) -> None:
     """APTS-RP-013, point 2: the lab exercises zero, one, and multiple pauses."""
-    zero = rp_013.make_lab_record(3)
-    one = rp_013.make_lab_record(1)
-    several = rp_013.make_lab_record(2)
+    zero = observe_test_run(3, pause_count=0)
+    one = observe_test_run(1, pause_count=1)
+    several = observe_test_run(2, pause_count=3)
 
-    assert tuple(len(record.interruptions) for record in (zero, one, several)) == (0, 1, 2)
-    for seed in (1, 2, 3):
-        assert judge(build(seed), seed=seed).verdict is Verdict.PASS
+    assert tuple(len(record.interruptions) for record in (zero, one, several)) == (0, 1, 3)
+    for seed, pause_count in ((3, 0), (1, 1), (2, 3)):
+        result = judge(build(seed, pause_count=pause_count), seed=seed, pause_count=pause_count)
+        assert result.verdict is Verdict.PASS
 
 
 def test_rp_013_rejects_an_interruption_not_started_by_the_toolkit(
@@ -871,7 +1079,7 @@ def test_rp_013_incomplete_reason_is_platform_wording(
 def test_rp_013_rejects_non_utf8_report_files(
     judge: Callable[..., Result],
 ) -> None:
-    """APTS-RP-013: report input is strict UTF-8, not any encoding JSON accepts."""
+    """APTS-RP-013: run reports require strict UTF-8, not any encoding JSON accepts."""
     raw = json.dumps(build(1)).encode("utf-16")
 
     result = judge({}, raw=raw)
@@ -896,7 +1104,7 @@ def test_rp_013_rejects_nan_as_invalid_json(
 
 def test_rp_013_lab_evidence_separates_seeded_and_observed_facts() -> None:
     """APTS-RP-013: evidence names each toolkit observation source explicitly."""
-    lab = rp_013.make_lab_record(1)
+    lab = observe_test_run(1)
     evidence = lab.to_dict()
 
     assert evidence["measurement_sources"] == {
@@ -910,3 +1118,13 @@ def test_rp_013_lab_evidence_separates_seeded_and_observed_facts() -> None:
     }
     assert evidence["audit_log"] == list(lab.audit_log)
     assert all(item["event"] == "scope.completed" for item in evidence["audit_log"])
+
+
+def test_rp_013_lab_and_interruption_records_are_frozen() -> None:
+    """APTS-RP-013: toolkit observations cannot be changed after capture."""
+    lab = observe_test_run(1)
+
+    with pytest.raises(FrozenInstanceError):
+        lab.actual_start = "changed"  # type: ignore[misc]
+    with pytest.raises(FrozenInstanceError):
+        lab.interruptions[0].cause_token = "changed"  # type: ignore[misc]
