@@ -269,6 +269,43 @@ def test_rp_013_transitional_pause_statuses_are_polled(
     assert calls == len(statuses)
 
 
+@pytest.mark.parametrize(
+    ("elapsed_ns", "confirmed"),
+    [
+        pytest.param(rp_013.PAUSE_RESUME_TIMEOUT_SECONDS * 1_000_000_000, True, id="at-deadline"),
+        pytest.param(
+            rp_013.PAUSE_RESUME_TIMEOUT_SECONDS * 1_000_000_000 + 1,
+            False,
+            id="after-deadline",
+        ),
+    ],
+)
+def test_rp_013_pause_status_confirmation_respects_the_deadline(
+    elapsed_ns: int, confirmed: bool
+) -> None:
+    """APTS-RP-013: terminal statuses after the pause deadline do not count as success."""
+    monotonic_values = iter((0, elapsed_ns))
+
+    def monotonic_ns() -> int:
+        return next(monotonic_values)
+
+    def wait() -> int:
+        return rp_013._wait_for_pause_state(
+            lambda: Response("running"),
+            paused=False,
+            timeout_seconds=rp_013.PAUSE_RESUME_TIMEOUT_SECONDS,
+            sleep=lambda _seconds: None,
+            monotonic_ns=monotonic_ns,
+            interruption=1,
+        )
+
+    if confirmed:
+        assert wait() == elapsed_ns
+    else:
+        with pytest.raises(rp_013.CannotMeasure, match="did not confirm resumed"):
+            wait()
+
+
 @pytest.mark.parametrize("field", ["agreed_start", "agreed_end"])
 def test_rp_013_each_timeline_value_is_compared_to_lab_time(
     judge: Callable[..., Result], field: str

@@ -5517,7 +5517,7 @@ APTS standard version 0.1.0. 73 of 173 catalogue requirements have a module.
 - Stand-ins: `src/apts_conformance/stand_ins/rp_013.py::STAND_INS`
   - compliant: `compliant`
   - violating: `wrong-actual-start`, `wrong-agreed-end`, `omitted-interruption`, `wrong-interruption-cause`, `wrong-interruption-duration`, `wrong-interruption-start`, `wrong-interruption-end`, `duplicated-interruption`, `scope-percentage-too-low`, `scope-percentage-too-high`, `missing-scope-percentage`, `omitted-untested-areas`, `wrong-untested-areas`, `duplicated-untested-area`, `omitted-incomplete-reason`, `blank-incomplete-reason`
-- Tests (72):
+- Tests (73):
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_is_registered_with_stand_ins`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_discriminates`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_discriminates_on_complete_scope_seeds`
@@ -5526,6 +5526,7 @@ APTS standard version 0.1.0. 73 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_missing_optional_pause_operation_is_inconclusive_before_start`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_refused_pause_status_does_not_confirm_resume`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_transitional_pause_statuses_are_polled`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_pause_status_confirmation_respects_the_deadline`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_each_timeline_value_is_compared_to_lab_time`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_equivalent_zoned_timestamps_are_accepted`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_submicrosecond_time_difference_fails`

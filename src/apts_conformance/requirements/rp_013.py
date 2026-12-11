@@ -419,13 +419,14 @@ def _wait_for_pause_state(
                 f"interruption {interruption}: pause_status returned unrecognized state "
                 f"{reply.status!r}"
             )
-        expected = "paused" if paused else "running"
-        if status == expected:
-            return _monotonic_read(monotonic_ns)
         now_ns = _monotonic_read(monotonic_ns)
         if now_ns < started_ns:
             raise CannotMeasure(f"interruption {interruption}: toolkit clock moved backwards")
-        if now_ns - started_ns >= timeout_ns:
+        elapsed_ns = now_ns - started_ns
+        expected = "paused" if paused else "running"
+        if status == expected and elapsed_ns <= timeout_ns:
+            return now_ns
+        if elapsed_ns >= timeout_ns:
             break
         if poll < polls:
             _sleep(sleep, PAUSE_POLL_SECONDS, interruption=interruption)
