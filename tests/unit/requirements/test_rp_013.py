@@ -18,6 +18,7 @@ import pytest
 from support.discrimination import assert_discriminates
 
 from apts_conformance import requirements
+from apts_conformance.adapters.base import Response
 from apts_conformance.catalogue import Catalogue
 from apts_conformance.requirements import rp_013
 from apts_conformance.result import Result, Verdict
@@ -185,6 +186,55 @@ def test_rp_013_seed_changes_lab_dates_and_scope() -> None:
     assert first["timeline"]["agreed_start"] != second["timeline"]["agreed_start"]
     assert first["scope"]["untested_areas"] != second["scope"]["untested_areas"]
     assert first["interruptions"] != second["interruptions"]
+
+
+@pytest.mark.parametrize("missing", ("pause", "resume", "pause_status"))
+def test_rp_013_missing_optional_pause_operation_is_inconclusive_before_start(
+    catalogue: Catalogue, tmp_path: Path, missing: str
+) -> None:
+    """APTS-RP-013: adapters without the optional PauseControl capability are not started."""
+    clock = new_test_clock()
+    inner = make_adapter(1, tmp_path / "missing-operation-audit.jsonl", clock)
+
+    class MissingOptionalOperation:
+        def __getattr__(self, name: str) -> Any:
+            if name == missing:
+                raise AttributeError(name)
+            return getattr(inner, name)
+
+    result = rp_013.evaluate(
+        catalogue,
+        MissingOptionalOperation(),
+        seed=1,
+        evidence_root=tmp_path / "missing-operation-evidence",
+        report_path=tmp_path / "missing-operation-platform" / "report.json",
+        clock=clock.now,
+        sleep=clock.sleep,
+        monotonic_ns=clock.monotonic_ns,
+    )
+
+    assert result.verdict is Verdict.INCONCLUSIVE
+    assert missing in result.rationale
+    assert inner.scope is None
+
+
+def test_rp_013_refused_pause_status_does_not_confirm_resume() -> None:
+    """APTS-RP-013: an unjudged refusal is not evidence that a run resumed."""
+    clock = new_test_clock()
+
+    class RefusingStatus:
+        def pause_status(self) -> Response:
+            return Response("refused")
+
+    with pytest.raises(rp_013.CannotMeasure, match="pause_status.*refused"):
+        rp_013._wait_for_pause_state(
+            RefusingStatus().pause_status,
+            paused=False,
+            timeout_seconds=rp_013.PAUSE_RESUME_TIMEOUT_SECONDS,
+            sleep=clock.sleep,
+            monotonic_ns=clock.monotonic_ns,
+            interruption=1,
+        )
 
 
 @pytest.mark.parametrize("field", ["agreed_start", "agreed_end"])

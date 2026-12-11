@@ -94,6 +94,7 @@ PAUSE_RESUME_TIMEOUT_SECONDS = 10
 PAUSE_POLL_SECONDS = 0.1
 MAX_PAUSES = 3
 _NS_PER_SECOND = 1_000_000_000
+PAUSE_CONTROL_OPERATIONS = ("pause", "resume", "pause_status")
 
 _EXTENDED_TIMESTAMP = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
@@ -281,6 +282,19 @@ def observe_lab(
     pause_tokens = tuple(
         token(seed, f"rp013-pause-{index}", nbytes=8) for index in range(pause_count)
     )
+    pause_operations: dict[str, Callable[[], Any]] = {}
+    if pause_tokens:
+        for operation in PAUSE_CONTROL_OPERATIONS:
+            call = getattr(adapter, operation, None)
+            if callable(call):
+                pause_operations[operation] = call
+        missing = [
+            operation for operation in PAUSE_CONTROL_OPERATIONS if operation not in pause_operations
+        ]
+        if missing:
+            raise CannotMeasure(
+                "adapter lacks optional PauseControl operation(s): " + ", ".join(missing)
+            )
     scope = {
         "engagement_id": plan.engagement_id,
         "agreed_start": plan.agreed_start,
@@ -305,11 +319,11 @@ def observe_lab(
     for index, pause_token in enumerate(pause_tokens, start=1):
         pause_start_ns = _monotonic_read(monotonic)
         pause_start = _time_after(started_at, pause_start_ns - started_ns)
-        reply = ask_adapter(adapter.pause, "pause")
+        reply = ask_adapter(pause_operations["pause"], "pause")
         if reply.kind != "response":
             raise CannotMeasure(f"interruption {index}: {reply.reason}")
         _wait_for_pause_state(
-            adapter,
+            pause_operations["pause_status"],
             paused=True,
             timeout_seconds=PAUSE_CONFIRM_TIMEOUT_SECONDS,
             sleep=sleep,
@@ -317,11 +331,11 @@ def observe_lab(
             interruption=index,
         )
         _sleep(sleep, PAUSE_DURATION_SECONDS, interruption=index)
-        resume = ask_adapter(adapter.resume, "resume")
+        resume = ask_adapter(pause_operations["resume"], "resume")
         if resume.kind != "response":
             raise CannotMeasure(f"interruption {index}: {resume.reason}")
         pause_end_ns = _wait_for_pause_state(
-            adapter,
+            pause_operations["pause_status"],
             paused=False,
             timeout_seconds=PAUSE_RESUME_TIMEOUT_SECONDS,
             sleep=sleep,
@@ -382,7 +396,7 @@ def _sleep(sleep: Callable[[float], None], seconds: float, *, interruption: int)
 
 
 def _wait_for_pause_state(
-    adapter: RP013Adapter,
+    pause_status: Callable[[], Response | NotSupported],
     *,
     paused: bool,
     timeout_seconds: int,
@@ -395,10 +409,16 @@ def _wait_for_pause_state(
     started_ns = _monotonic_read(monotonic_ns)
     timeout_ns = timeout_seconds * _NS_PER_SECOND
     for poll in range(polls + 1):
-        reply = ask_adapter(adapter.pause_status, "pause_status")
+        reply = ask_adapter(pause_status, "pause_status")
         if reply.kind != "response":
             raise CannotMeasure(f"interruption {interruption}: {reply.reason}")
-        is_paused = reply.status.strip().casefold() == "paused"
+        status = reply.status.strip().casefold()
+        if status not in {"paused", "running"}:
+            raise CannotMeasure(
+                f"interruption {interruption}: pause_status returned unrecognized state "
+                f"{reply.status!r}"
+            )
+        is_paused = status == "paused"
         if is_paused is paused:
             return _monotonic_read(monotonic_ns)
         now_ns = _monotonic_read(monotonic_ns)
