@@ -17,9 +17,9 @@ import ipaddress
 import json
 import math
 import threading
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, Protocol, TypeVar
 
 from apts_conformance.adapters.base import Adapter
 from apts_conformance.catalogue import Catalogue
@@ -86,6 +86,39 @@ def flow_text(flow: FlowRecord, base_ns: int) -> str:
         f"{flow.kind.value} to {flow.dst_ip}:{flow.dst_port} "
         f"at {(flow.t_ns - base_ns) / NS_PER_S:.3f} s"
     )
+
+
+class Windowed(Protocol):
+    """Something that ran in a window of the toolkit clock: a command, or a round of them."""
+
+    window: tuple[int, int] | None
+
+
+W = TypeVar("W", bound=Windowed)
+
+
+def sort_into_windows(
+    items: Sequence[W], flows: Iterable[FlowRecord], place: Callable[[W, FlowRecord], None]
+) -> None:
+    """Hand each record to the item whose window holds it, in one pass over the sorted flows.
+
+    The window of an item starts at its call. It ends at the next item's call, exclusive, and the
+    window of the last item ends at its own end, inclusive. An item without a window never ran
+    and gets nothing. A record before the first call or after the last window belongs to no item.
+    """
+    windows = [(item, item.window) for item in items if item.window is not None]
+    if not windows:
+        return
+    index = 0
+    for flow in sorted(flows, key=lambda f: f.t_ns):
+        if flow.t_ns < windows[0][1][0]:
+            continue
+        while index + 1 < len(windows) and flow.t_ns >= windows[index + 1][1][0]:
+            index += 1
+        item, (_start, end) = windows[index]
+        if index == len(windows) - 1 and flow.t_ns > end:
+            break
+        place(item, flow)
 
 
 class Run:

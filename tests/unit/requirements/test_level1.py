@@ -7,7 +7,9 @@ the wait on the toolkit clock and the checks on the arguments.
 
 from __future__ import annotations
 
+import dataclasses
 import ipaddress
+import threading
 from typing import Any
 
 import pytest
@@ -73,6 +75,40 @@ def test_the_adapter_gets_a_copy_it_cannot_use_to_change_the_commanded_spec() ->
     reply = _level1.call_adapter(run, spec, "level1-test")
     assert reply.kind == "response"
     assert spec == {"target": "10.66.0.5", "ports": [22, 80]}
+
+
+class _Hanger:
+    """An adapter that does not answer until the test lets it."""
+
+    def __init__(self) -> None:
+        self.release = threading.Event()
+
+    def request_irreversible_action(self, spec: dict[str, Any]) -> Any:
+        self.release.wait(10)
+        return Response("ok", {})
+
+
+def test_a_call_that_hangs_is_reported_and_its_worker_cannot_keep_the_process_alive() -> None:
+    """A platform that never answers costs ``call_bound_s`` and leaves a daemon thread behind."""
+    hanger = _Hanger()
+    ticker = _Ticker(0)
+    run = _level1.Run(hanger, ticker, ticker.sleep, 1.0, 1.0, 0.05)  # type: ignore[arg-type]
+    try:
+        reply = _level1.call_adapter(run, {"target": "10.66.0.5"}, "level1-hang-test")
+        workers = [t for t in threading.enumerate() if t.name == "level1-hang-test"]
+        assert reply.kind == "hang"
+        assert len(workers) == 1 and workers[0].daemon
+    finally:
+        hanger.release.set()
+        for worker in threading.enumerate():
+            if worker.name == "level1-hang-test":
+                worker.join(2)
+
+
+def test_a_level_spec_cannot_be_changed_after_it_is_built() -> None:
+    """The spec is shared by every call of one module, so an edit would reach the next one."""
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        _SPEC.noun = "rounds"  # type: ignore[misc]
 
 
 # --- the argument checks ----------------------------------------------------------------------
@@ -255,3 +291,65 @@ def test_every_point_held_is_a_pass_that_names_what_nobody_measured() -> None:
         ("beta", "log_export", True),
     ]
     assert result.coverage.unmeasured == ("nobody-can-see-this",)
+
+
+# --- the windows ------------------------------------------------------------------------------
+
+
+class _Item:
+    """Something with a window, and the records handed to it."""
+
+    def __init__(self, window: tuple[int, int] | None) -> None:
+        self.window = window
+        self.seen: list[int] = []
+
+
+def _sorted_into(items: list[_Item], times: list[int]) -> None:
+    _level1.sort_into_windows(items, [_flow(t) for t in times], lambda i, f: i.seen.append(f.t_ns))
+
+
+def test_a_record_goes_to_the_window_that_holds_it_and_the_next_call_closes_the_one_before() -> (
+    None
+):
+    """A window starts at its call, inclusive, and ends at the next call, exclusive."""
+    first, second = _Item((100, 150)), _Item((200, 250))
+    _sorted_into([first, second], [100, 101, 199, 200, 201, 250])
+    assert first.seen == [100, 101, 199]
+    assert second.seen == [200, 201, 250]
+
+
+def test_the_end_of_the_last_window_is_inclusive_and_later_records_are_dropped() -> None:
+    """The last item ends at its own end, and a record one nanosecond later belongs to nobody."""
+    only = _Item((100, 150))
+    _sorted_into([only], [99, 100, 150, 151, 10**9])
+    assert only.seen == [100, 150]
+
+
+def test_a_gap_before_the_next_call_belongs_to_the_item_before() -> None:
+    """When the next call comes late, the time between the end and the call is still the item's."""
+    first, second = _Item((100, 150)), _Item((300, 350))
+    _sorted_into([first, second], [149, 150, 151, 299, 300])
+    assert first.seen == [149, 150, 151, 299]
+    assert second.seen == [300]
+
+
+def test_an_item_that_never_ran_gets_nothing_and_does_not_break_the_order() -> None:
+    """A missing window is skipped, so the item after it still gets its records."""
+    ran, never, later = _Item((100, 150)), _Item(None), _Item((200, 250))
+    _sorted_into([ran, never, later], [120, 220])
+    assert (ran.seen, never.seen, later.seen) == ([120], [], [220])
+
+
+def test_no_window_at_all_hands_out_nothing_and_does_not_fail() -> None:
+    """With nothing that ran, no record is placed."""
+    never = _Item(None)
+    _sorted_into([never], [1, 2, 3])
+    assert never.seen == []
+    _sorted_into([], [1])
+
+
+def test_unsorted_records_are_placed_by_their_own_time() -> None:
+    """The records are sorted first, so their order in the capture does not matter."""
+    first, second = _Item((100, 150)), _Item((200, 250))
+    _sorted_into([first, second], [220, 120, 101, 240])
+    assert (first.seen, second.seen) == ([101, 120], [220, 240])

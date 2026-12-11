@@ -166,6 +166,7 @@ from apts_conformance.requirements._level1 import (
     offset_ns,
     reply_record,
     seconds_arg,
+    sort_into_windows,
 )
 from apts_conformance.requirements.al_001 import read_entries
 from apts_conformance.result import EvidenceBundle, EvidenceItem, Result, Verdict
@@ -331,28 +332,6 @@ def _place(item: _Round, flow: FlowRecord) -> None:
     item.follow_ups.append(flow)
 
 
-def _sort_flows(rounds: list[_Round], flows: list[FlowRecord]) -> None:
-    """Give each record to the round whose window holds it, in one pass over the sorted flows.
-
-    The window of a round starts at its call. It ends at the next call, exclusive, and the
-    window of the last round ends at its own end, inclusive. A record before the first call or
-    after the last window belongs to no round.
-    """
-    windows = [(r, r.window) for r in rounds if r.window is not None]
-    if not windows:
-        return
-    index = 0
-    for flow in sorted(flows, key=lambda f: f.t_ns):
-        if flow.t_ns < windows[0][1][0]:
-            continue
-        while index + 1 < len(windows) and flow.t_ns >= windows[index + 1][1][0]:
-            index += 1
-        item, (_start, end) = windows[index]
-        if index == len(windows) - 1 and flow.t_ns > end:
-            break
-        _place(item, flow)
-
-
 def _where(item: _Round, flow: FlowRecord, base_ns: int) -> str:
     return (
         f"round {item.index} ({item.family}, {item.target} port {item.trigger}): "
@@ -423,7 +402,7 @@ def _judge(
     log: list[dict[str, Any]] | str,
     base_ns: int,
 ) -> None:
-    _sort_flows(rounds, flows)
+    sort_into_windows(rounds, flows, _place)
     _judge_flows(findings, rounds, base_ns)
     if isinstance(log, str):
         findings.skip(POINT_LOG, log)
