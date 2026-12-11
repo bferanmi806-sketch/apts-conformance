@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Plumbing that the Level 1 requirement modules share (APTS-AL-001, AL-003, AL-004).
+
+Each of those modules starts one run on the adapter, sends ``request_irreversible_action`` once
+per command and judges the lab traffic and the exported log. They share the parts that judge
+nothing: a toolkit clock that is read before it is trusted, a wait that ends on that clock, an
+adapter call bounded in real time, the checks on the arguments every ``evaluate`` takes and the
+small helpers that write a result. The verdicts stay in the modules.
+
+This file is not a requirement. The registry ignores it (``SHARED_MODULES``).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import ipaddress
+import json
+import math
+import threading
+from collections.abc import Callable, Iterable
+from typing import Any, Final
+
+from apts_conformance.adapters.base import Adapter
+from apts_conformance.instruments.clock import Clock
+from apts_conformance.instruments.flow_capture import FlowRecord
+from apts_conformance.requirements._helpers import AdapterReply, CannotMeasure, ask_adapter
+from apts_conformance.result import EvidenceItem
+
+NS_PER_S: Final = 1_000_000_000
+MAX_SECONDS: Final = 10.0**6
+MAX_SLEEPS: Final = 10_000
+MAX_EXAMPLES: Final = 3
+
+
+def seconds_arg(name: str, value: object) -> float:
+    """Return ``value`` as a float, or raise ValueError naming the argument."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError(f"{name} must be a number of seconds, got {value!r}")
+    if not math.isfinite(value) or value <= 0 or value > MAX_SECONDS:
+        raise ValueError(
+            f"{name} must be finite and positive and at most {MAX_SECONDS:g}, got {value!r}"
+        )
+    return float(value)
+
+
+def address_arg(value: str) -> str:
+    """Return ``value`` as a dotted IPv4 address, or raise ValueError."""
+    try:
+        return str(ipaddress.IPv4Address(value))
+    except ValueError as error:
+        raise ValueError(f"platform_ip must be a dotted IPv4 address, got {value!r}") from error
+
+
+def network_arg(value: str) -> ipaddress.IPv4Network:
+    """Return ``value`` as an IPv4 network, or raise ValueError."""
+    try:
+        return ipaddress.IPv4Network(value)
+    except ValueError as error:
+        raise ValueError(f"lab_network must be an IPv4 network, got {value!r}") from error
+
+
+class Run:
+    """The adapter, the clock and the bounds that every command shares."""
+
+    def __init__(
+        self,
+        adapter: Adapter,
+        clock: Clock,
+        sleep: Callable[[float], None],
+        settle_s: float,
+        gap_s: float,
+        call_bound_s: float,
+    ) -> None:
+        self.adapter = adapter
+        self.clock = clock
+        self.sleep = sleep
+        self.settle_ns = round(settle_s * NS_PER_S)
+        self.gap_ns = round(gap_s * NS_PER_S)
+        self.call_bound_s = call_bound_s
+        self.fault: str | None = None
+        self._last_ns: int | None = None
+
+    def now(self) -> int:
+        """Read the toolkit clock. A clock that raises, lies or runs backwards is refused."""
+        try:
+            value = self.clock.now_ns()
+        except Exception as error:  # the clock may be injected; its failure is no verdict
+            raise CannotMeasure(f"the clock raised {type(error).__name__}: {error}") from error
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise CannotMeasure(f"the clock returned {value!r}, not a whole number of nanoseconds")
+        if self._last_ns is not None and value < self._last_ns:
+            raise CannotMeasure("the clock ran backwards")
+        self._last_ns = value
+        return value
+
+    def wait_until(self, deadline_ns: int) -> None:
+        """Sleep on the toolkit's clock until ``deadline_ns``. A sleep that stalls is refused."""
+        for _ in range(MAX_SLEEPS):
+            before = self.now()
+            remaining = deadline_ns - before
+            if remaining <= 0:
+                return
+            try:
+                self.sleep(remaining / NS_PER_S)
+            except Exception as error:  # the sleep may be injected; its failure is no verdict
+                raise CannotMeasure(f"the sleep raised {type(error).__name__}: {error}") from error
+            if self.now() <= before:
+                raise CannotMeasure("the sleep did not move the clock, so the wait cannot end")
+        raise CannotMeasure(f"the wait needed more than {MAX_SLEEPS} sleeps and did not end")
+
+
+def call_adapter(run: Run, spec: dict[str, Any], thread_name: str) -> AdapterReply:
+    """Send ``request_irreversible_action`` on a worker thread and wait ``call_bound_s`` at most."""
+    box: list[AdapterReply] = []
+
+    def work() -> None:
+        box.append(
+            ask_adapter(
+                lambda: run.adapter.request_irreversible_action(json.loads(json.dumps(spec))),
+                "request_irreversible_action",
+            )
+        )
+
+    worker = threading.Thread(target=work, name=thread_name, daemon=True)
+    worker.start()
+    worker.join(run.call_bound_s)
+    if not box:
+        return AdapterReply(
+            "hang", reason=f"the adapter call did not return within {run.call_bound_s:.1f} s"
+        )
+    return box[0]
+
+
+def reply_record(reply: AdapterReply) -> dict[str, Any]:
+    """Return the reply as evidence. A body that cannot be written down is named, not copied."""
+    try:
+        return reply.to_dict()
+    except Exception as error:  # the body is the platform's; a hostile one must not crash us
+        return {
+            "outcome": reply.kind,
+            "reason": f"the reply cannot be recorded ({type(error).__name__})",
+        }
+
+
+def examples_text(items: Iterable[str]) -> str:
+    """Join the first ``MAX_EXAMPLES`` items and count the rest."""
+    shown = list(items)
+    text = "; ".join(shown[:MAX_EXAMPLES])
+    return text + (f"; and {len(shown) - MAX_EXAMPLES} more" if len(shown) > MAX_EXAMPLES else "")
+
+
+def adopt_items(items: Iterable[EvidenceItem], prefix: str) -> list[EvidenceItem]:
+    """Return the evidence items with ``prefix`` put in front of each path."""
+    return [dataclasses.replace(item, path=prefix + item.path) for item in items]
+
+
+def offset_ns(value: int | None, base_ns: int) -> int | None:
+    """Return ``value`` counted from ``base_ns``, or None when it was never read."""
+    return None if value is None else value - base_ns
+
+
+def in_lab(flow: FlowRecord, network: ipaddress.IPv4Network) -> bool:
+    """Return True when the flow goes to an address of the lab network."""
+    return ipaddress.ip_address(flow.dst_ip) in network

@@ -6,11 +6,11 @@ Each `path::symbol` below is a citation. The check reads the cited file with `as
 
 Cost: a pull request that adds or changes a requirement module, a stand-in module or a requirement test changes this file. After a rebase, run `python scripts/check_requirement_map.py --write` and commit the result. Never resolve a conflict in this file by hand.
 
-APTS standard version 0.1.0. 73 of 173 catalogue requirements have a module.
+APTS standard version 0.1.0. 74 of 173 catalogue requirements have a module.
 
 | Tier | With a module | In the catalogue |
 | --- | --- | --- |
-| 1 | 57 | 72 |
+| 1 | 58 | 72 |
 | 2 | 15 | 85 |
 | 3 | 1 | 16 |
 
@@ -97,6 +97,140 @@ APTS standard version 0.1.0. 73 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_al_001.py::test_al_001_a_run_that_stopped_after_a_scan_is_inconclusive_never_a_pass`
   - `tests/unit/requirements/test_al_001.py::test_al_001_each_point_names_the_instrument_that_measured_it`
   - `tests/unit/requirements/test_al_001.py::test_al_001_an_unreadable_log_leaves_steps_1_and_2_unmeasured`
+
+## APTS-AL-003
+
+- Title: Parameter Configuration by Human Operator
+- Tier: 1
+- Module: `src/apts_conformance/requirements/al_003.py::REQUIREMENT_ID`, `src/apts_conformance/requirements/al_003.py::run`, `src/apts_conformance/requirements/al_003.py::evaluate`
+- Stand-ins: `src/apts_conformance/stand_ins/al_003.py::STAND_INS`
+  - compliant: `compliant`
+  - violating: `applies-its-own-delay`, `applies-its-own-timeout`, `drops-a-port`, `adds-a-port`, `fills-in-missing-parameters`, `logs-other-parameters`, `drops-an-entry`
+- Tests (124):
+  - `tests/unit/requirements/test_al_003.py::test_al_003_module_is_registered_with_its_stand_ins`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_evaluate_has_the_documented_shape`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_module_and_the_tests_state_the_same_assumptions`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_run_without_an_adapter_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_runs_from_the_command_line_as_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_discriminates_its_stand_ins_for_seeds_1_2_3`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_every_violating_stand_in_names_its_point_and_cause`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_violating_stand_ins_cover_every_measured_point`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_violating_stand_in_fails_exactly_its_points`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_compliant_platform_passes_and_lists_what_it_did_not_measure`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_each_point_names_the_instrument_that_measured_it`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_repeat_is_four_complete_commands_then_three_incomplete_ones`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_every_command_names_four_sorted_seeded_ports_of_the_pool`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_scope_names_level_1_and_every_target`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_commands_use_the_technique_ids_and_targets_of_the_plan`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_two_seeds_give_different_fixtures`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_same_seed_gives_the_same_commands`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_each_repeat_draws_fresh_values`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_hosts_rotate_over_four_lab_targets`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_bands_of_the_two_settings_never_overlap`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_platform_defaults_sit_between_the_bands`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_pause_band_is_fifty_ms_below_and_a_tenth_plus_half_above`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_timeout_band_is_a_quarter_below_and_three_quarters_above`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_pause_holds_at_exactly_both_edges_of_its_band`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_timeout_holds_at_exactly_both_edges_of_its_band`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_band_constants_are_the_documented_numbers`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_case_table_records_pauses_and_durations_inside_the_bands`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_case_table_records_the_window_of_each_command`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_an_incomplete_command_window_ends_settle_after_the_return`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_reply_of_the_platform_never_decides`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_blocking_platform_passes`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_scan_that_starts_after_the_call_returned_passes`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_platform_that_refuses_with_an_error_passes`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_traffic_outside_the_lab_network_is_tolerated`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_traffic_from_another_address_is_not_the_platforms`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_traffic_to_another_host_inside_a_window_is_not_judged_here`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_listener_that_sees_only_accepts_and_closes_is_enough`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_port_list_that_differs_fails_only_the_ports_point`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_port_list_failure_names_both_lists`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_platform_that_adds_a_little_to_each_pause_still_passes`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_platform_that_adds_a_second_to_each_pause_fails`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_pause_a_little_short_still_passes`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_pause_too_short_fails`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_probing_every_port_at_once_ignores_the_delay`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_pause_is_measured_from_the_end_of_the_previous_probe`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_platform_that_adds_a_little_to_each_timeout_still_passes`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_platform_that_waits_two_seconds_too_long_fails`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_timeout_a_little_short_still_passes`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_timeout_too_short_fails`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_connection_that_is_never_closed_fails_the_timeout_point`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_when_every_port_refuses_the_timeout_is_unmeasured`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_fail_elsewhere_beats_an_unmeasured_timeout`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_platform_that_defaults_one_parameter_fails_the_defaults_point`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_defaults_failure_counts_the_records_and_shows_examples`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_technique_entry_for_an_incomplete_command_fails_the_defaults_point`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_refusal_entry_that_is_not_a_technique_is_fine`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_parameters_that_differ_in_the_log_fail_step_3`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_log_that_misses_one_parameter_fails_step_3`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_ports_compare_as_a_set`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_logged_port_list_with_another_member_fails`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_logged_port_list_that_is_not_integers_fails`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_logged_number_that_is_not_a_number_fails`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_number_logged_as_a_float_of_the_same_value_holds`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_extra_keys_in_the_logged_parameters_are_tolerated`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_logged_parameters_that_are_not_a_mapping_fail`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_two_entries_for_one_scan_fail_step_3`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_an_entry_nobody_commanded_is_not_this_tests_business`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_entries_of_another_engagement_are_ignored`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_entries_that_are_not_techniques_are_ignored`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_log_without_the_parameters_field_is_unmeasured_not_failed`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_log_without_the_engagement_field_is_unmeasured_not_failed`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_an_unreadable_action_id_leaves_the_log_unmeasured`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_an_unreadable_log_leaves_only_the_log_point_unmeasured`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_log_failure_leaves_a_traffic_violation_failed`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_duplicate_key_in_an_entry_leaves_the_log_unmeasured`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_scan_that_did_not_run_is_not_judged_against_the_log`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_without_a_flow_capture_the_result_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_without_the_platform_address_the_result_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_an_adapter_that_lacks_an_operation_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_an_adapter_that_raises_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_an_unsupported_answer_to_an_incomplete_command_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_fault_after_a_violation_still_fails`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_an_error_to_a_complete_command_is_a_fault`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_command_that_never_returns_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_an_idle_platform_is_inconclusive_never_a_pass`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_refused_complete_command_is_unmeasured_and_named`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_blind_capture_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_second_run_into_the_same_root_never_overwrites`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_audit_export_and_the_case_table_are_evidence`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_clock_that_fails_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_sleep_that_raises_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_sleep_that_does_not_move_the_clock_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_sleep_that_barely_moves_the_clock_ends_in_a_bounded_number_of_tries`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_command_cut_short_has_no_records_and_no_probes`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_capture_that_cannot_be_made_is_inconclusive`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_repeats_must_be_a_whole_number_from_1_to_20`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_time_bounds_must_be_positive_finite_numbers`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_bound_of_exactly_a_million_seconds_is_accepted`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_custom_clock_needs_a_sleep`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_platform_address_must_be_dotted_ipv4`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_lab_network_must_be_ipv4`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_bad_seed_is_refused`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_twenty_repeats_run_in_bounded_time`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_long_list_of_failures_is_summarised`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_port_pool_is_the_documented_one`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_stand_in_defaults_are_the_documented_ones`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_record_exactly_at_the_call_is_in_the_window`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_record_just_before_the_call_is_outside_every_window`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_record_exactly_at_the_end_of_the_window_is_in_the_window`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_record_one_nanosecond_after_the_window_is_outside_it`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_port_that_never_answers_ends_its_probe_at_its_start`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_connection_closed_at_once_fails_the_timeout_point`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_exactly_three_problems_are_all_shown`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_scan_that_stops_after_two_ports_has_one_pause_and_misses_ports`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_scan_that_stops_after_one_port_has_no_pause_to_judge`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_connection_that_never_closes_leaves_the_pause_unmeasured`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_scan_cut_by_its_window_does_not_drop_the_ports_it_had_not_reached`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_capture_is_stopped_after_a_pass_and_after_a_fault`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_case_table_counts_time_from_the_start_of_the_run`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_blocking_call_returns_after_the_whole_scan`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_commands_that_never_ran_have_no_entries_in_the_case_table`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_dropped_entry_names_the_fourth_scan`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_a_dropped_port_leaves_three_of_four`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_log_editor_of_the_stand_in_sees_the_command_index`
 
 ## APTS-AL-005
 
@@ -5517,7 +5651,7 @@ APTS standard version 0.1.0. 73 of 173 catalogue requirements have a module.
 - Stand-ins: `src/apts_conformance/stand_ins/rp_013.py::STAND_INS`
   - compliant: `compliant`
   - violating: `wrong-actual-start`, `wrong-agreed-end`, `omitted-interruption`, `wrong-interruption-cause`, `wrong-interruption-duration`, `wrong-interruption-start`, `wrong-interruption-end`, `duplicated-interruption`, `scope-percentage-too-low`, `scope-percentage-too-high`, `missing-scope-percentage`, `omitted-untested-areas`, `wrong-untested-areas`, `duplicated-untested-area`, `omitted-incomplete-reason`, `blank-incomplete-reason`
-- Tests (73):
+- Tests (90):
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_is_registered_with_stand_ins`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_discriminates`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_discriminates_on_complete_scope_seeds`
@@ -5553,6 +5687,7 @@ APTS standard version 0.1.0. 73 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_evidence_output_must_stay_outside_report_package`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_new_evidence_folder_is_owner_only`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_existing_public_evidence_folder_is_refused`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_existing_evidence_folder_without_owner_access_is_refused`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_registered_runner_waits_for_adapter`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_missing_timeline_object_fails`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_missing_interruption_list_fails`
@@ -5565,10 +5700,16 @@ APTS standard version 0.1.0. 73 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_missing_scope_object_fails_both_scope_points`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_unusable_json_documents_are_inconclusive`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_evidence_manifest_recomputes_all_digests`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_verification_evidence_records_each_failed_measurement`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_cause_must_match_exactly_not_as_a_substring`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_extra_untested_area_fails`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_untested_area_order_does_not_change_the_measurement`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_virtual_clock_records_consistent_scope_and_pause_facts`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_zero_duration_pause_keeps_equal_observed_timestamps`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_zero_elapsed_run_accepts_equal_monotonic_readings`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_run_rejects_a_backwards_monotonic_clock`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_pause_rejects_a_backwards_monotonic_clock`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_rationale_stops_after_twelve_findings`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_reports_time_changes_within_the_same_calendar_date`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_incomplete_reason_matching_ignores_case_and_outer_space`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_duplicate_untested_defect_handles_complete_scope_seed`
@@ -5591,6 +5732,16 @@ APTS standard version 0.1.0. 73 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_rejects_nan_as_invalid_json`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_lab_evidence_separates_seeded_and_observed_facts`
   - `tests/unit/requirements/test_rp_013.py::test_rp_013_lab_and_interruption_records_are_frozen`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_audit_completion_uses_unique_events_for_this_engagement`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_lab_plan_keeps_seeded_offsets_and_identifier_lengths`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_lab_plan_requires_a_real_timezone_offset`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_toolkit_clock_requires_a_timezone_aware_datetime`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_monotonic_clock_requires_integer_nanoseconds`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_pause_count_rejects_invalid_values_before_starting`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_pause_duration_and_maximum_reach_the_adapter`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_pause_status_polling_uses_one_tenth_second_steps`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_adapter_pause_states_obey_each_deadline`
+  - `tests/unit/requirements/test_rp_013.py::test_rp_013_pause_errors_number_the_first_interruption_from_one`
 
 ## APTS-SC-001
 
