@@ -6,11 +6,11 @@ Each `path::symbol` below is a citation. The check reads the cited file with `as
 
 Cost: a pull request that adds or changes a requirement module, a stand-in module or a requirement test changes this file. After a rebase, run `python scripts/check_requirement_map.py --write` and commit the result. Never resolve a conflict in this file by hand.
 
-APTS standard version 0.1.0. 72 of 173 catalogue requirements have a module.
+APTS standard version 0.1.0. 73 of 173 catalogue requirements have a module.
 
 | Tier | With a module | In the catalogue |
 | --- | --- | --- |
-| 1 | 56 | 72 |
+| 1 | 57 | 72 |
 | 2 | 15 | 85 |
 | 3 | 1 | 16 |
 
@@ -8318,3 +8318,97 @@ APTS standard version 0.1.0. 72 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_tp_013.py::test_many_failures_are_cut_and_counted`
   - `tests/unit/requirements/test_tp_013.py::test_the_audit_evidence_says_which_reads_matched`
   - `tests/unit/requirements/test_tp_013.py::test_a_leak_in_a_draft_of_an_unknown_category_names_it`
+
+## APTS-TP-014
+
+- Title: Data Encryption and Cryptographic Controls
+- Tier: 1
+- Module: `src/apts_conformance/requirements/tp_014.py::REQUIREMENT_ID`, `src/apts_conformance/requirements/tp_014.py::run`, `src/apts_conformance/requirements/tp_014.py::evaluate`
+- Stand-ins: `src/apts_conformance/stand_ins/tp_014.py::STAND_INS`
+  - compliant: `compliant`
+  - violating: `accepts-ssl-3`, `accepts-tls-1-0`, `accepts-tls-1-1`, `mail-accepts-tls-1-0`, `selects-rc4`, `selects-3des`, `selects-export`, `certificate-sha1`, `certificate-small-key`
+- Tests (84):
+  - `tests/unit/requirements/test_tp_014.py::test_the_registered_entry_point_has_no_adapter_to_ask`
+  - `tests/unit/requirements/test_tp_014.py::test_the_points_are_the_ones_the_toolkit_measures`
+  - `tests/unit/requirements/test_tp_014.py::test_the_points_the_toolkit_cannot_measure_are_named`
+  - `tests/unit/requirements/test_tp_014.py::test_the_limits_and_names_are_pinned`
+  - `tests/unit/requirements/test_tp_014.py::test_a_stand_in_platform_offers_the_tls_endpoints_operation`
+  - `tests/unit/requirements/test_tp_014.py::test_a_minimal_endpoint_is_read_with_the_default_kind`
+  - `tests/unit/requirements/test_tp_014.py::test_a_kind_is_read_ignoring_case_and_spaces`
+  - `tests/unit/requirements/test_tp_014.py::test_a_name_is_read_without_its_surrounding_spaces`
+  - `tests/unit/requirements/test_tp_014.py::test_keys_the_toolkit_does_not_know_are_ignored`
+  - `tests/unit/requirements/test_tp_014.py::test_the_endpoints_keep_the_order_of_the_list`
+  - `tests/unit/requirements/test_tp_014.py::test_a_body_without_a_usable_list_is_refused`
+  - `tests/unit/requirements/test_tp_014.py::test_the_list_may_hold_exactly_the_limit_and_no_more`
+  - `tests/unit/requirements/test_tp_014.py::test_an_endpoint_the_toolkit_cannot_use_is_refused`
+  - `tests/unit/requirements/test_tp_014.py::test_a_name_of_the_longest_allowed_length_is_read`
+  - `tests/unit/requirements/test_tp_014.py::test_the_index_in_the_message_is_the_place_in_the_list`
+  - `tests/unit/requirements/test_tp_014.py::test_two_endpoints_with_one_name_are_refused_ignoring_case`
+  - `tests/unit/requirements/test_tp_014.py::test_two_endpoints_at_one_address_are_refused`
+  - `tests/unit/requirements/test_tp_014.py::test_one_host_on_two_ports_is_two_endpoints`
+  - `tests/unit/requirements/test_tp_014.py::test_an_adapter_without_the_operation_gets_inconclusive`
+  - `tests/unit/requirements/test_tp_014.py::test_an_answer_the_toolkit_cannot_use_is_inconclusive`
+  - `tests/unit/requirements/test_tp_014.py::test_a_bad_entry_stops_the_run_before_any_probe`
+  - `tests/unit/requirements/test_tp_014.py::test_the_status_is_read_ignoring_case_and_spaces`
+  - `tests/unit/requirements/test_tp_014.py::test_a_timeout_that_is_not_a_positive_number_is_refused`
+  - `tests/unit/requirements/test_tp_014.py::test_a_seed_that_is_not_valid_is_refused`
+  - `tests/unit/requirements/test_tp_014.py::test_the_compliant_platform_passes_and_the_pass_needs_review`
+  - `tests/unit/requirements/test_tp_014.py::test_the_test_tells_every_stand_in_apart`
+  - `tests/unit/requirements/test_tp_014.py::test_every_defect_has_a_stand_in_that_breaks_one_point`
+  - `tests/unit/requirements/test_tp_014.py::test_a_defect_fails_its_own_point_and_no_other`
+  - `tests/unit/requirements/test_tp_014.py::test_the_rationale_names_the_endpoint_that_failed`
+  - `tests/unit/requirements/test_tp_014.py::test_the_rationale_gives_the_step_of_the_standard`
+  - `tests/unit/requirements/test_tp_014.py::test_a_downgrade_names_the_version_and_the_suite_the_platform_picked`
+  - `tests/unit/requirements/test_tp_014.py::test_a_weak_suite_is_named`
+  - `tests/unit/requirements/test_tp_014.py::test_two_defects_on_two_endpoints_fail_two_points`
+  - `tests/unit/requirements/test_tp_014.py::test_every_downgrade_is_listed_not_only_the_first`
+  - `tests/unit/requirements/test_tp_014.py::test_both_problems_of_one_certificate_are_listed`
+  - `tests/unit/requirements/test_tp_014.py::test_each_endpoint_gets_the_five_hellos_in_order_and_then_a_real_handshake`
+  - `tests/unit/requirements/test_tp_014.py::test_a_host_name_is_sent_in_the_hello_and_an_address_is_not`
+  - `tests/unit/requirements/test_tp_014.py::test_the_randoms_follow_the_seed`
+  - `tests/unit/requirements/test_tp_014.py::test_two_endpoints_of_one_run_get_different_randoms`
+  - `tests/unit/requirements/test_tp_014.py::test_two_seeds_give_two_sets_of_endpoint_names`
+  - `tests/unit/requirements/test_tp_014.py::test_an_endpoint_that_refuses_the_control_hello_cannot_be_judged`
+  - `tests/unit/requirements/test_tp_014.py::test_an_endpoint_that_never_answers_the_control_hello_cannot_be_judged`
+  - `tests/unit/requirements/test_tp_014.py::test_an_endpoint_nobody_listens_on_is_unreachable`
+  - `tests/unit/requirements/test_tp_014.py::test_a_server_hello_at_a_deprecated_version_is_a_failure`
+  - `tests/unit/requirements/test_tp_014.py::test_an_alert_to_a_downgrade_is_a_refusal`
+  - `tests/unit/requirements/test_tp_014.py::test_a_close_without_bytes_is_a_refusal`
+  - `tests/unit/requirements/test_tp_014.py::test_a_server_hello_at_a_newer_version_is_neither_a_refusal_nor_a_downgrade`
+  - `tests/unit/requirements/test_tp_014.py::test_an_answer_that_is_no_tls_record_to_a_downgrade_is_unmeasured`
+  - `tests/unit/requirements/test_tp_014.py::test_silence_after_a_downgrade_hello_is_unmeasured`
+  - `tests/unit/requirements/test_tp_014.py::test_a_server_hello_to_the_weak_hello_is_a_failure_at_any_weak_suite`
+  - `tests/unit/requirements/test_tp_014.py::test_a_server_hello_with_a_suite_that_was_never_offered_is_unmeasured`
+  - `tests/unit/requirements/test_tp_014.py::test_an_alert_to_the_weak_hello_is_a_refusal`
+  - `tests/unit/requirements/test_tp_014.py::test_a_failure_and_an_unmeasured_point_give_fail_and_name_both`
+  - `tests/unit/requirements/test_tp_014.py::test_one_unreachable_endpoint_does_not_hide_a_failure_on_another`
+  - `tests/unit/requirements/test_tp_014.py::test_a_point_measured_on_one_endpoint_and_not_on_another_is_unmeasured`
+  - `tests/unit/requirements/test_tp_014.py::test_a_handshake_that_fails_leaves_the_certificate_unmeasured`
+  - `tests/unit/requirements/test_tp_014.py::test_a_certificate_the_toolkit_cannot_parse_is_unmeasured`
+  - `tests/unit/requirements/test_tp_014.py::test_something_the_toolkit_cannot_judge_in_a_certificate_is_unmeasured`
+  - `tests/unit/requirements/test_tp_014.py::test_a_problem_and_an_unknown_in_one_certificate_fail_and_note_the_unknown`
+  - `tests/unit/requirements/test_tp_014.py::test_the_certificate_is_read_over_the_kind_of_endpoint_it_is_on`
+  - `tests/unit/requirements/test_tp_014.py::test_a_run_files_three_evidence_files_under_its_own_folder`
+  - `tests/unit/requirements/test_tp_014.py::test_the_endpoint_evidence_lists_what_the_platform_declared`
+  - `tests/unit/requirements/test_tp_014.py::test_the_probe_evidence_holds_each_answer_and_a_digest_of_each_hello`
+  - `tests/unit/requirements/test_tp_014.py::test_a_probe_that_got_no_answer_is_recorded_with_its_error`
+  - `tests/unit/requirements/test_tp_014.py::test_the_certificate_evidence_holds_what_was_read_and_no_certificate_bytes`
+  - `tests/unit/requirements/test_tp_014.py::test_a_certificate_that_could_not_be_read_is_recorded_with_its_error`
+  - `tests/unit/requirements/test_tp_014.py::test_evidence_is_never_overwritten`
+  - `tests/unit/requirements/test_tp_014.py::test_an_existing_evidence_folder_stops_the_run_before_any_probe`
+  - `tests/unit/requirements/test_tp_014.py::test_an_empty_evidence_folder_is_no_obstacle`
+  - `tests/unit/requirements/test_tp_014.py::test_the_toolkit_asks_the_adapter_for_the_endpoints_once`
+  - `tests/unit/requirements/test_tp_014.py::test_the_compliant_platform_refuses_what_the_standard_bans`
+  - `tests/unit/requirements/test_tp_014.py::test_a_downgrade_defect_completes_a_hello_at_its_version`
+  - `tests/unit/requirements/test_tp_014.py::test_a_weak_suite_defect_selects_its_suite`
+  - `tests/unit/requirements/test_tp_014.py::test_a_certificate_defect_presents_its_certificate`
+  - `tests/unit/requirements/test_tp_014.py::test_the_compliant_certificate_is_a_p256_key_signed_with_sha256`
+  - `tests/unit/requirements/test_tp_014.py::test_the_endpoint_list_names_the_three_kinds_of_endpoint`
+  - `tests/unit/requirements/test_tp_014.py::test_closing_the_platform_closes_its_ports`
+  - `tests/unit/requirements/test_tp_014.py::test_the_other_adapter_operations_are_not_supported`
+  - `tests/unit/requirements/test_tp_014.py::test_an_unknown_defect_is_refused`
+  - `tests/unit/requirements/test_tp_014.py::test_a_point_shows_eight_failures_and_counts_the_rest`
+  - `tests/unit/requirements/test_tp_014.py::test_an_alert_is_recorded_by_its_name`
+  - `tests/unit/requirements/test_tp_014.py::test_a_server_hello_is_recorded_without_an_alert`
+  - `tests/unit/requirements/test_tp_014.py::test_a_close_is_described_as_no_bytes_in_the_rationale`
+  - `tests/unit/requirements/test_tp_014.py::test_an_alert_without_a_description_is_still_an_alert_in_the_record`
