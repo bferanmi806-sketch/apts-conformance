@@ -643,7 +643,7 @@ def test_rp_013_missing_interruption_list_fails(judge: Callable[..., Result]) ->
     assert failed_points(result) == {rp_013.INTERRUPTIONS}
 
 
-@pytest.mark.parametrize("cause", ["OPERATOR-REQUESTED PAUSE", "operator-requested pause" ])
+@pytest.mark.parametrize("cause", ["OPERATOR-REQUESTED PAUSE", "operator-requested pause"])
 def test_rp_013_cause_matching_requires_the_issued_token(
     judge: Callable[..., Result], cause: str
 ) -> None:
@@ -656,9 +656,7 @@ def test_rp_013_cause_matching_requires_the_issued_token(
 
 
 @pytest.mark.parametrize("duration", [True, "1", -1, -0.1, None])
-def test_rp_013_malformed_pause_duration_fails(
-    judge: Callable[..., Result], duration: Any
-) -> None:
+def test_rp_013_malformed_pause_duration_fails(judge: Callable[..., Result], duration: Any) -> None:
     """APTS-RP-013, point 2: pause durations reject booleans, strings and negatives."""
     report = build(1)
     report["interruptions"][0]["duration_seconds"] = duration

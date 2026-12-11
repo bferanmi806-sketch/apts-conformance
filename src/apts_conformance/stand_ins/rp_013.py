@@ -336,9 +336,7 @@ def build(
     elif selected is Defect.UNTESTED_OMITTED:
         report["scope"].pop("untested_areas", None)
     elif selected is Defect.UNTESTED_WRONG:
-        report["scope"]["untested_areas"] = [
-            f"scope-{token(seed, 'rp013-unknown-area', nbytes=8)}"
-        ]
+        report["scope"]["untested_areas"] = [f"scope-{token(seed, 'rp013-unknown-area', nbytes=8)}"]
     elif selected is Defect.UNTESTED_DUPLICATED:
         untested_areas = report["scope"]["untested_areas"]
         if not untested_areas:

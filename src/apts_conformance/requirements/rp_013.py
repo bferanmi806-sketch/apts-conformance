@@ -147,9 +147,7 @@ class LabRecord:
         """Return seeded inputs and independent toolkit observations as evidence."""
         percentage = self.completion_percentage
         percentage_value: int | float = (
-            int(percentage)
-            if percentage == percentage.to_integral_value()
-            else float(percentage)
+            int(percentage) if percentage == percentage.to_integral_value() else float(percentage)
         )
         return {
             "engagement_id": self.plan.engagement_id,
