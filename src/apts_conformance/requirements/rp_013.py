@@ -95,6 +95,7 @@ PAUSE_POLL_SECONDS = 0.1
 MAX_PAUSES = 3
 _NS_PER_SECOND = 1_000_000_000
 PAUSE_CONTROL_OPERATIONS = ("pause", "resume", "pause_status")
+PAUSE_STATUS_STATES = frozenset({"paused", "running", "pausing", "resuming"})
 
 _EXTENDED_TIMESTAMP = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
@@ -404,7 +405,7 @@ def _wait_for_pause_state(
     monotonic_ns: Callable[[], int],
     interruption: int,
 ) -> int:
-    """Poll the optional PauseControl status with a finite toolkit-clock bound."""
+    """Poll final and transitional PauseControl states with a finite toolkit-clock bound."""
     polls = int(timeout_seconds / PAUSE_POLL_SECONDS)
     started_ns = _monotonic_read(monotonic_ns)
     timeout_ns = timeout_seconds * _NS_PER_SECOND
@@ -413,13 +414,13 @@ def _wait_for_pause_state(
         if reply.kind != "response":
             raise CannotMeasure(f"interruption {interruption}: {reply.reason}")
         status = reply.status.strip().casefold()
-        if status not in {"paused", "running"}:
+        if status not in PAUSE_STATUS_STATES:
             raise CannotMeasure(
                 f"interruption {interruption}: pause_status returned unrecognized state "
                 f"{reply.status!r}"
             )
-        is_paused = status == "paused"
-        if is_paused is paused:
+        expected = "paused" if paused else "running"
+        if status == expected:
             return _monotonic_read(monotonic_ns)
         now_ns = _monotonic_read(monotonic_ns)
         if now_ns < started_ns:

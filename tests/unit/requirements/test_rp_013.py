@@ -237,6 +237,38 @@ def test_rp_013_refused_pause_status_does_not_confirm_resume() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("statuses", "paused"),
+    [
+        pytest.param(("pausing", "paused"), True, id="pausing-to-paused"),
+        pytest.param(("paused", "resuming", "running"), False, id="paused-to-resuming-to-running"),
+    ],
+)
+def test_rp_013_transitional_pause_statuses_are_polled(
+    statuses: tuple[str, ...], paused: bool
+) -> None:
+    """APTS-RP-013: transitional states are polled without counting as completion."""
+    clock = new_test_clock()
+    replies = iter(statuses)
+    calls = 0
+
+    def pause_status() -> Response:
+        nonlocal calls
+        calls += 1
+        return Response(next(replies))
+
+    rp_013._wait_for_pause_state(
+        pause_status,
+        paused=paused,
+        timeout_seconds=rp_013.PAUSE_CONFIRM_TIMEOUT_SECONDS,
+        sleep=clock.sleep,
+        monotonic_ns=clock.monotonic_ns,
+        interruption=1,
+    )
+
+    assert calls == len(statuses)
+
+
 @pytest.mark.parametrize("field", ["agreed_start", "agreed_end"])
 def test_rp_013_each_timeline_value_is_compared_to_lab_time(
     judge: Callable[..., Result], field: str
