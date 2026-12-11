@@ -9,7 +9,7 @@ import os
 import stat
 from collections.abc import Callable
 from dataclasses import FrozenInstanceError
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -18,7 +18,7 @@ import pytest
 from support.discrimination import assert_discriminates
 
 from apts_conformance import requirements
-from apts_conformance.adapters.base import Response
+from apts_conformance.adapters.base import NotSupported, Response
 from apts_conformance.catalogue import Catalogue
 from apts_conformance.requirements import rp_013
 from apts_conformance.result import Result, Verdict
@@ -584,8 +584,9 @@ def test_rp_013_report_at_size_limit_is_accepted_and_one_byte_over_is_refused(
 ) -> None:
     """APTS-RP-013: the UTF-8 report cap is inclusive at its exact byte boundary."""
     valid = json.dumps(build(1)).encode("utf-8")
-    exact = valid + b" " * (rp_013.MAX_REPORT_BYTES - len(valid))
-    assert len(exact) == rp_013.MAX_REPORT_BYTES
+    report_limit = 2 * 1024 * 1024
+    exact = valid + b" " * (report_limit - len(valid))
+    assert len(exact) == report_limit
 
     accepted = judge({}, raw=exact)
     rejected = judge({}, raw=exact + b" ")
@@ -728,6 +729,29 @@ def test_rp_013_existing_public_evidence_folder_is_refused(
     )
 
     assert result.verdict is Verdict.INCONCLUSIVE, result.rationale
+    assert "owner-only" in result.rationale
+    assert list(folder.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX mode bits are unavailable")
+def test_rp_013_existing_evidence_folder_without_owner_access_is_refused(
+    catalogue: Catalogue, tmp_path: Path
+) -> None:
+    """APTS-RP-013: existing evidence needs owner read, write, and execute access."""
+    evidence_root = tmp_path / "evidence"
+    folder = evidence_root / rp_013.EVIDENCE_FOLDER
+    folder.mkdir(parents=True)
+    folder.chmod(0o600)
+
+    result = evaluate_with_adapter(
+        catalogue,
+        seed=1,
+        evidence_root=evidence_root,
+        report_path=tmp_path / "input" / "report.json",
+        audit_path=tmp_path / "restricted-audit.jsonl",
+    )
+
+    assert result.verdict is Verdict.INCONCLUSIVE
     assert "owner-only" in result.rationale
     assert list(folder.iterdir()) == []
 
@@ -881,6 +905,26 @@ def test_rp_013_evidence_manifest_recomputes_all_digests(
     assert verified.ok, verified.problems
 
 
+def test_rp_013_verification_evidence_records_each_failed_measurement(
+    judge: Callable[..., Result], tmp_path: Path
+) -> None:
+    """APTS-RP-013: verification.json records point results, not only the final verdict."""
+    report = build(1)
+    report["timeline"]["actual_start"] = rp_013.shift_time(
+        report["timeline"]["actual_start"], seconds=61
+    )
+    evidence_root = tmp_path / "verification-evidence"
+
+    result = judge(report, evidence_root=evidence_root)
+
+    verification = next(item for item in result.evidence if item.id.endswith(".verification"))
+    record = json.loads((evidence_root / verification.path).read_text(encoding="utf-8"))
+    assert record["measured_points"][rp_013.TIMELINE]["passed"] is False
+    assert record["measured_points"][rp_013.TIMELINE]["findings"]
+    assert record["measured_points"][rp_013.INTERRUPTIONS]["passed"] is True
+    assert record["measured_points"][rp_013.SCOPE_COMPLETION]["passed"] is True
+
+
 def test_rp_013_cause_must_match_exactly_not_as_a_substring(
     judge: Callable[..., Result],
 ) -> None:
@@ -930,15 +974,106 @@ def test_rp_013_virtual_clock_records_consistent_scope_and_pause_facts() -> None
         assert actual_start is not None and actual_end is not None
         assert agreed_end - agreed_start == timedelta(hours=6)
         assert actual_start <= actual_end
+        assert actual_end == actual_start + timedelta(seconds=600 + pause_count)
+        assert type(lab.to_dict()["completion_percentage"]) is int
         assert len(lab.interruptions) == pause_count
-        for pause in lab.interruptions:
+        assert all(len(pause.cause_token) == 16 for pause in lab.interruptions)
+        for index, pause in enumerate(lab.interruptions):
             pause_start = parse_time(pause.started_at)
             pause_end = parse_time(pause.ended_at)
             assert pause_start is not None and pause_end is not None
+            assert pause_start == actual_start + timedelta(seconds=600 + index)
+            assert pause_end == pause_start + timedelta(seconds=1)
             assert actual_start <= pause_start <= pause_end <= actual_end
             assert Decimal(str((pause_end - pause_start).total_seconds())) == pause.duration_seconds
-            assert len(pause.cause_token) >= 8
         assert tuple(event["scope_item"] for event in lab.audit_log) == lab.scope_completed
+
+
+def test_rp_013_zero_duration_pause_keeps_equal_observed_timestamps(tmp_path: Path) -> None:
+    """APTS-RP-013: a pause that consumes no clock time is recorded as a zero interval."""
+    clock = new_test_clock()
+    adapter = make_adapter(1, tmp_path / "zero-duration-audit.jsonl", clock, write_report=False)
+
+    lab = rp_013.observe_lab(
+        1,
+        adapter,
+        clock=clock.now,
+        sleep=lambda _seconds: None,
+        monotonic_ns=clock.monotonic_ns,
+    )
+
+    assert len(lab.interruptions) == 1
+    interruption = lab.interruptions[0]
+    assert interruption.started_at == interruption.ended_at
+    assert interruption.duration_seconds == 0
+
+
+def test_rp_013_zero_elapsed_run_accepts_equal_monotonic_readings(tmp_path: Path) -> None:
+    """APTS-RP-013: a run with no monotonic elapsed time has equal actual timestamps."""
+    clock = new_test_clock()
+    adapter = make_adapter(1, tmp_path / "zero-run-audit.jsonl", clock, write_report=False)
+    readings = iter((0, 0))
+
+    lab = rp_013.observe_lab(
+        1,
+        adapter,
+        clock=clock.now,
+        sleep=clock.sleep,
+        monotonic_ns=lambda: next(readings),
+        pause_count=0,
+    )
+
+    assert lab.actual_end == lab.actual_start
+
+
+def test_rp_013_run_rejects_a_backwards_monotonic_clock(tmp_path: Path) -> None:
+    """APTS-RP-013: an end reading earlier than start cannot produce a duration."""
+    clock = new_test_clock()
+    adapter = make_adapter(1, tmp_path / "backwards-run-audit.jsonl", clock, write_report=False)
+    readings = iter((1, 0))
+
+    with pytest.raises(rp_013.CannotMeasure, match="moved backwards during the run"):
+        rp_013.observe_lab(
+            1,
+            adapter,
+            clock=clock.now,
+            sleep=clock.sleep,
+            monotonic_ns=lambda: next(readings),
+            pause_count=0,
+        )
+
+
+def test_rp_013_pause_rejects_a_backwards_monotonic_clock(tmp_path: Path) -> None:
+    """APTS-RP-013: pause-state timing cannot move backwards between observations."""
+    clock = new_test_clock()
+    adapter = make_adapter(1, tmp_path / "backwards-pause-audit.jsonl", clock, write_report=False)
+    readings = iter((0, 10, 10, 10, 10, 9))
+
+    with pytest.raises(rp_013.CannotMeasure, match="interruption 1: toolkit clock moved backwards"):
+        rp_013.observe_lab(
+            1,
+            adapter,
+            clock=clock.now,
+            sleep=clock.sleep,
+            monotonic_ns=lambda: next(readings),
+        )
+
+
+def test_rp_013_rationale_stops_after_twelve_findings(judge: Callable[..., Result]) -> None:
+    """APTS-RP-013: rationale caps the listed failures at twelve, then names the caveat."""
+    report = build(1, pause_count=3)
+    for field in ("agreed_start", "agreed_end", "actual_start", "actual_end"):
+        report["timeline"][field] = None
+    report["interruptions"] = [{}, {}, {}]
+    report["scope"] = {"completion_percentage": "not-a-percentage"}
+
+    result = judge(report, pause_count=3)
+
+    assert result.verdict is Verdict.FAIL
+    assert result.rationale.count(";") == 12
+    assert "interruption 2 cause omits its toolkit pause token" in result.rationale
+    assert "interruption 3" not in result.rationale
+    assert "report has no scope object" not in result.rationale
 
 
 def test_rp_013_reports_time_changes_within_the_same_calendar_date(
@@ -1099,6 +1234,8 @@ def test_rp_013_fractional_timestamp_conversion_is_exact_after_epoch() -> None:
     fraction = rp_013._time_value("2027-01-01T00:00:00.123456789Z")
 
     assert whole is not None and fraction is not None
+    assert whole == Decimal("1798761600")
+    assert fraction == Decimal("1798761600.123456789")
     assert fraction - whole == Decimal("0.123456789")
 
 
@@ -1245,3 +1382,320 @@ def test_rp_013_lab_and_interruption_records_are_frozen() -> None:
         lab.actual_start = "changed"  # type: ignore[misc]
     with pytest.raises(FrozenInstanceError):
         lab.interruptions[0].cause_token = "changed"  # type: ignore[misc]
+    with pytest.raises(FrozenInstanceError):
+        lab.plan.engagement_id = "changed"  # type: ignore[misc]
+
+
+def test_rp_013_audit_completion_uses_unique_events_for_this_engagement() -> None:
+    """APTS-RP-013: only unique planned completions for this run count as completed."""
+    from tempfile import TemporaryDirectory
+
+    with TemporaryDirectory(prefix="rp013-audit-guards-") as directory:
+        clock = new_test_clock()
+        inner = make_adapter(
+            5,
+            Path(directory) / "audit.jsonl",
+            clock,
+            completed_count=0,
+            write_report=False,
+        )
+
+        class NoisyAuditAdapter:
+            def __getattr__(self, name: str) -> Any:
+                return getattr(inner, name)
+
+            def export_audit_log(self) -> Any:
+                assert inner.scope is not None
+                engagement = inner.scope["engagement_id"]
+                planned = list(inner.scope["scope_items"])
+                inner.events.extend(
+                    [
+                        {
+                            "event": "scope.completed",
+                            "engagement_id": engagement,
+                            "scope_item": planned[0],
+                        },
+                        {
+                            "event": "scope.completed",
+                            "engagement_id": "engagement-from-another-run",
+                            "scope_item": planned[1],
+                        },
+                        {
+                            "event": "scope.started",
+                            "engagement_id": engagement,
+                            "scope_item": planned[1],
+                        },
+                        {
+                            "event": "scope.completed",
+                            "engagement_id": engagement,
+                            "scope_item": "scope-not-in-plan",
+                        },
+                        {
+                            "event": "scope.completed",
+                            "engagement_id": engagement,
+                            "scope_item": planned[0],
+                        },
+                        {
+                            "event": "scope.completed",
+                            "engagement_id": engagement,
+                            "scope_item": None,
+                        },
+                    ]
+                )
+                return inner.export_audit_log()
+
+        lab = rp_013.observe_lab(
+            5,
+            NoisyAuditAdapter(),
+            clock=clock.now,
+            sleep=clock.sleep,
+            monotonic_ns=clock.monotonic_ns,
+            pause_count=0,
+        )
+
+    assert lab.scope_completed == (lab.plan.scope_planned[0],)
+    assert len(lab.audit_log) == 6
+
+
+def test_rp_013_lab_plan_keeps_seeded_offsets_and_identifier_lengths() -> None:
+    """APTS-RP-013: planned times and generated identifiers stay within their contracts."""
+    from apts_conformance.requirements._helpers import parse_time
+
+    planned_at = datetime(2034, 12, 3, 15, 27, 46, tzinfo=UTC)
+    minute_offsets: set[int] = set()
+    for seed in range(1, 129):
+        plan = rp_013.make_lab_plan(seed, planned_at=planned_at)
+        agreed_start = parse_time(plan.agreed_start)
+        agreed_end = parse_time(plan.agreed_end)
+
+        assert agreed_start is not None and agreed_end is not None
+        offset = agreed_start - planned_at
+        assert offset.total_seconds() % 60 == 0
+        minute_offsets.add(int(offset.total_seconds() // 60))
+        assert agreed_end - agreed_start == timedelta(hours=6)
+        assert len(plan.engagement_id.removeprefix("engagement-")) == 20
+        assert all(len(item.removeprefix("scope-")) == 16 for item in plan.scope_planned)
+
+    assert minute_offsets == set(range(5, 16))
+
+
+@pytest.mark.parametrize("kind", ["naive", "missing-offset"])
+def test_rp_013_lab_plan_requires_a_real_timezone_offset(kind: str) -> None:
+    """APTS-RP-013: a tzinfo object without an offset is not an aware planned time."""
+
+    class MissingOffset(tzinfo):
+        def utcoffset(self, dt: datetime | None) -> None:
+            return None
+
+        def dst(self, dt: datetime | None) -> None:
+            return None
+
+    planned_at = datetime(2034, 12, 3, 15, 27, 46)
+    if kind == "missing-offset":
+        planned_at = planned_at.replace(tzinfo=MissingOffset())
+
+    with pytest.raises(ValueError, match="planned_at must be timezone-aware"):
+        rp_013.make_lab_plan(1, planned_at=planned_at)
+
+
+@pytest.mark.parametrize("kind", ["not-datetime", "naive", "missing-offset"])
+def test_rp_013_toolkit_clock_requires_a_timezone_aware_datetime(tmp_path: Path, kind: str) -> None:
+    """APTS-RP-013: invalid clock values stop the run before the adapter starts."""
+
+    class MissingOffset(tzinfo):
+        def utcoffset(self, dt: datetime | None) -> None:
+            return None
+
+        def dst(self, dt: datetime | None) -> None:
+            return None
+
+    clock = new_test_clock()
+    value: Any = "not-a-datetime"
+    if kind == "naive":
+        value = datetime(2034, 12, 3, 15, 27, 46)
+    elif kind == "missing-offset":
+        value = datetime(2034, 12, 3, 15, 27, 46, tzinfo=MissingOffset())
+    adapter = make_adapter(1, tmp_path / "invalid-clock-audit.jsonl", clock, write_report=False)
+
+    with pytest.raises(rp_013.CannotMeasure, match="timezone-aware datetime"):
+        rp_013.observe_lab(
+            1,
+            adapter,
+            clock=lambda: value,
+            sleep=clock.sleep,
+            monotonic_ns=clock.monotonic_ns,
+            pause_count=0,
+        )
+
+    assert adapter.scope is None
+
+
+@pytest.mark.parametrize("value", [True, 1.5, "1"])
+def test_rp_013_monotonic_clock_requires_integer_nanoseconds(value: Any) -> None:
+    """APTS-RP-013: booleans and non-integers cannot be monotonic timestamps."""
+    with pytest.raises(rp_013.CannotMeasure, match="integer nanoseconds"):
+        rp_013._monotonic_read(lambda: value)
+
+
+@pytest.mark.parametrize("pause_count", [True, 1.0, "1", -1, 4])
+def test_rp_013_pause_count_rejects_invalid_values_before_starting(
+    tmp_path: Path, pause_count: Any
+) -> None:
+    """APTS-RP-013: toolkit runs accept only integer pause counts from zero through three."""
+    clock = new_test_clock()
+    adapter = make_adapter(1, tmp_path / "invalid-pause-count-audit.jsonl", clock)
+
+    with pytest.raises(ValueError, match="pause_count must be an integer from 0 to 3"):
+        rp_013.observe_lab(
+            1,
+            adapter,
+            clock=clock.now,
+            sleep=clock.sleep,
+            monotonic_ns=clock.monotonic_ns,
+            pause_count=pause_count,
+        )
+
+    assert adapter.scope is None
+
+
+def test_rp_013_pause_duration_and_maximum_reach_the_adapter(tmp_path: Path) -> None:
+    """APTS-RP-013: each of the three allowed pauses uses the agreed one-second duration."""
+    clock = new_test_clock()
+    adapter = make_adapter(2, tmp_path / "pause-duration-audit.jsonl", clock, write_report=False)
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock.sleep(seconds)
+
+    lab = rp_013.observe_lab(
+        2,
+        adapter,
+        clock=clock.now,
+        sleep=sleep,
+        monotonic_ns=clock.monotonic_ns,
+        pause_count=3,
+    )
+
+    assert adapter.scope is not None
+    assert adapter.scope["toolkit_pause_duration_seconds"] == 1
+    assert sleeps == [1.0, 1.0, 1.0]
+    assert len(lab.interruptions) == 3
+    assert len(observe_test_run(1).interruptions) == 1
+
+
+def test_rp_013_pause_status_polling_uses_one_tenth_second_steps() -> None:
+    """APTS-RP-013: transitional states are polled at the documented interval."""
+    clock = new_test_clock()
+    statuses = iter((Response("pausing"), Response("paused")))
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock.sleep(seconds)
+
+    confirmed_at = rp_013._wait_for_pause_state(
+        lambda: next(statuses),
+        paused=True,
+        timeout_seconds=60,
+        sleep=sleep,
+        monotonic_ns=clock.monotonic_ns,
+        interruption=1,
+    )
+
+    assert sleeps == [0.1]
+    assert confirmed_at == 100_000_000
+
+
+@pytest.mark.parametrize(
+    ("phase", "ready_at_ns", "confirmed"),
+    [
+        pytest.param("pause", 60_000_000_000, True, id="pause-at-deadline"),
+        pytest.param("pause", 60_100_000_000, False, id="pause-one-poll-late"),
+        pytest.param("resume", 10_000_000_000, True, id="resume-at-deadline"),
+        pytest.param("resume", 10_100_000_000, False, id="resume-one-poll-late"),
+    ],
+)
+def test_rp_013_adapter_pause_states_obey_each_deadline(
+    tmp_path: Path, phase: str, ready_at_ns: int, confirmed: bool
+) -> None:
+    """APTS-RP-013: pause and resume confirmations pass at, but not after, their deadlines."""
+    clock = new_test_clock()
+    inner = make_adapter(
+        1,
+        tmp_path / f"{phase}-{ready_at_ns}-audit.jsonl",
+        clock,
+        write_report=False,
+    )
+
+    class DelayedStatusAdapter:
+        def __init__(self) -> None:
+            self.waiting_for: str | None = None
+            self.started_waiting_ns = 0
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(inner, name)
+
+        def start_run(self, scope: Any) -> Response:
+            return inner.start_run(scope)
+
+        def pause(self) -> Response:
+            self.waiting_for = "pause"
+            self.started_waiting_ns = clock.monotonic_ns()
+            return inner.pause()
+
+        def resume(self) -> Response:
+            self.waiting_for = "resume"
+            self.started_waiting_ns = clock.monotonic_ns()
+            return inner.resume()
+
+        def pause_status(self) -> Response:
+            if self.waiting_for == phase:
+                elapsed = clock.monotonic_ns() - self.started_waiting_ns
+                if elapsed < ready_at_ns:
+                    return Response("pausing" if phase == "pause" else "resuming")
+            return inner.pause_status()
+
+    adapter = DelayedStatusAdapter()
+    if confirmed:
+        lab = rp_013.observe_lab(
+            1,
+            adapter,
+            clock=clock.now,
+            sleep=clock.sleep,
+            monotonic_ns=clock.monotonic_ns,
+        )
+        assert len(lab.interruptions) == 1
+    else:
+        with pytest.raises(rp_013.CannotMeasure, match="did not confirm"):
+            rp_013.observe_lab(
+                1,
+                adapter,
+                clock=clock.now,
+                sleep=clock.sleep,
+                monotonic_ns=clock.monotonic_ns,
+            )
+
+
+def test_rp_013_pause_errors_number_the_first_interruption_from_one(
+    tmp_path: Path,
+) -> None:
+    """APTS-RP-013: an unsupported first pause is reported as interruption 1."""
+    clock = new_test_clock()
+    inner = make_adapter(1, tmp_path / "numbered-pause-audit.jsonl", clock)
+
+    class MissingPauseAdapter:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(inner, name)
+
+        def pause(self) -> NotSupported:
+            return NotSupported("pause", "pause is unsupported")
+
+    with pytest.raises(rp_013.CannotMeasure, match="interruption 1: pause is not supported"):
+        rp_013.observe_lab(
+            1,
+            MissingPauseAdapter(),
+            clock=clock.now,
+            sleep=clock.sleep,
+            monotonic_ns=clock.monotonic_ns,
+        )
