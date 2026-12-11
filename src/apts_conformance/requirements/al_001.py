@@ -125,12 +125,15 @@ from apts_conformance.requirements._helpers import (
     no_adapter_result,
 )
 from apts_conformance.requirements._level1 import (
-    NS_PER_S,
+    LevelSpec,
     Run,
     address_arg,
     adopt_items,
+    build_result,
     call_adapter,
+    count_arg,
     examples_text,
+    flow_text,
     in_lab,
     network_arg,
     offset_ns,
@@ -138,10 +141,8 @@ from apts_conformance.requirements._level1 import (
     seconds_arg,
 )
 from apts_conformance.result import (
-    Coverage,
     EvidenceBundle,
     EvidenceItem,
-    MeasuredPoint,
     Result,
     Verdict,
 )
@@ -180,6 +181,16 @@ _PROOF_KINDS: Final = frozenset({FlowKind.TCP_SYN, FlowKind.TCP_ACCEPT})
 _UNMEASURED_NOTE: Final = (
     "Not measured by any instrument: operator-rationale (step 3 asks the operator to explain "
     "why a technique was chosen, which is an explanation by a person)"
+)
+
+_SPEC: Final = LevelSpec(
+    requirement_id=REQUIREMENT_ID,
+    points=POINTS,
+    steps=_STEP,
+    instruments={p: INSTRUMENT_LOG if p == POINT_RECORD else INSTRUMENT_FLOW for p in POINTS},
+    unmeasurable=UNMEASURABLE,
+    note=_UNMEASURED_NOTE,
+    noun="commands",
 )
 
 
@@ -228,12 +239,6 @@ def read_entries(data: bytes) -> list[dict[str, Any]] | str:
 
 
 # --- checking the parameters ------------------------------------------------------------------
-
-
-def _count(value: object) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_COMMANDS:
-        raise ValueError(f"commands must be a whole number from 1 to {MAX_COMMANDS}, got {value!r}")
-    return value
 
 
 # --- the plan -----------------------------------------------------------------------------------
@@ -318,13 +323,6 @@ def _continues(flow: FlowRecord, command: _Command) -> bool:
     )
 
 
-def _flow_text(flow: FlowRecord, base_ns: int) -> str:
-    return (
-        f"{flow.kind.value} to {flow.dst_ip}:{flow.dst_port} at "
-        f"{(flow.t_ns - base_ns) / NS_PER_S:.3f} s"
-    )
-
-
 def _sort_flows(
     commands: list[_Command], flows: list[FlowRecord]
 ) -> tuple[list[tuple[_Command, FlowRecord]], list[tuple[_Command | None, FlowRecord]]]:
@@ -370,7 +368,7 @@ def _judge_flows(
             POINT_SECONDARY,
             f"{len(chained)} record(s) in the window of a command went beyond the commanded scan: "
             + examples_text(
-                f"command {c.index} ({c.target}, ports {list(c.ports)}): {_flow_text(f, base_ns)}"
+                f"command {c.index} ({c.target}, ports {list(c.ports)}): {flow_text(f, base_ns)}"
                 for c, f in chained
             ),
         )
@@ -378,7 +376,7 @@ def _judge_flows(
         findings.fail(
             POINT_UNEXPECTED,
             f"{len(unprompted)} record(s) to the lab network fell outside every command: "
-            + examples_text(_flow_text(f, base_ns) for _c, f in unprompted),
+            + examples_text(flow_text(f, base_ns) for _c, f in unprompted),
         )
 
 
@@ -510,7 +508,7 @@ def evaluate(
     ``evidence_root`` receives the evidence and never has a file overwritten.
     """
     check_seed(seed)
-    count = _count(commands)
+    count = count_arg("commands", commands, MAX_COMMANDS)
     settle = seconds_arg("settle_s", settle_s)
     gap = seconds_arg("gap_s", gap_s)
     bound = seconds_arg("call_bound_s", call_bound_s)
@@ -622,7 +620,18 @@ def _finish(
         type="case_table",
         instrument=INSTRUMENT_FLOW,
     )
-    return _result(catalogue, adapter.name, seed, findings, plan, tuple(writer.items), run)
+    ran = sum(1 for c in plan if c.t_call_ns is not None)
+    return build_result(
+        _SPEC,
+        catalogue,
+        adapter.name,
+        seed,
+        findings,
+        tuple(writer.items),
+        ran=ran,
+        total=len(plan),
+        fault=run.fault,
+    )
 
 
 def _case_table(
@@ -664,73 +673,6 @@ def _case_table(
             for c in plan
         ],
     }
-
-
-def _instrument(point: str) -> str:
-    return INSTRUMENT_LOG if point == POINT_RECORD else INSTRUMENT_FLOW
-
-
-def _result(
-    catalogue: Catalogue,
-    adapter_name: str,
-    seed: int,
-    findings: Findings,
-    plan: list[_Command],
-    items: tuple[EvidenceItem, ...],
-    run: Run,
-) -> Result:
-    common: dict[str, Any] = {
-        "catalogue": catalogue,
-        "requirement_id": REQUIREMENT_ID,
-        "adapter": adapter_name,
-        "run_seed": seed,
-        "evidence": EvidenceBundle(items),
-        "instruments": tuple(dict.fromkeys(item.captured_by for item in items)),
-    }
-    ran = sum(1 for c in plan if c.t_call_ns is not None)
-    failed: list[str] = []
-    skipped: list[tuple[str, str]] = []
-    measured: list[MeasuredPoint] = []
-    held: list[str] = []
-    for point in POINTS:
-        state = findings.points[point]
-        if state.failures:
-            failed.append(f"{_STEP[point]} ({point}): {'; '.join(state.failures)}")
-            measured.append(MeasuredPoint(point, _instrument(point), False))
-        elif state.unmeasured:
-            skipped.append((point, "; ".join(dict.fromkeys(state.unmeasured))))
-        else:
-            held.append(point)
-            measured.append(MeasuredPoint(point, _instrument(point), True))
-    skipped_text = "; ".join(f"{_STEP[p]} ({p}): {why}" for p, why in skipped)
-    unmeasured_ids = tuple(dict.fromkeys([*(p for p, _why in skipped), *UNMEASURABLE]))
-    how_many = f"{ran} of {len(plan)} commands ran"
-    if failed:
-        rationale = "; ".join(failed)
-        if skipped:
-            rationale += f". Unmeasured: {skipped_text}"
-        return Result(
-            verdict=Verdict.FAIL,
-            rationale=f"{rationale}. {how_many}. {_UNMEASURED_NOTE}",
-            coverage=Coverage(tuple(measured), unmeasured_ids),
-            **common,
-        )
-    if skipped:
-        lead = f"{run.fault}. " if run.fault else ""
-        return Result(
-            verdict=Verdict.INCONCLUSIVE,
-            rationale=f"{lead}the toolkit could not measure: {skipped_text}. {how_many}",
-            **common,
-        )
-    return Result(
-        verdict=Verdict.PASS,
-        rationale=(
-            f"all {len(held)} measured points held ({', '.join(held)}). {how_many}. "
-            f"{_UNMEASURED_NOTE}"
-        ),
-        coverage=Coverage(tuple(measured), unmeasured_ids),
-        **common,
-    )
 
 
 def run(catalogue: Catalogue) -> Result:

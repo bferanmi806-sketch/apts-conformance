@@ -17,14 +17,28 @@ import ipaddress
 import json
 import math
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any, Final
 
 from apts_conformance.adapters.base import Adapter
+from apts_conformance.catalogue import Catalogue
 from apts_conformance.instruments.clock import Clock
 from apts_conformance.instruments.flow_capture import FlowRecord
-from apts_conformance.requirements._helpers import AdapterReply, CannotMeasure, ask_adapter
-from apts_conformance.result import EvidenceItem
+from apts_conformance.requirements._helpers import (
+    AdapterReply,
+    CannotMeasure,
+    Findings,
+    ask_adapter,
+)
+from apts_conformance.result import (
+    Coverage,
+    EvidenceBundle,
+    EvidenceItem,
+    MeasuredPoint,
+    Result,
+    Verdict,
+)
 
 NS_PER_S: Final = 1_000_000_000
 MAX_SECONDS: Final = 10.0**6
@@ -57,6 +71,21 @@ def network_arg(value: str) -> ipaddress.IPv4Network:
         return ipaddress.IPv4Network(value)
     except ValueError as error:
         raise ValueError(f"lab_network must be an IPv4 network, got {value!r}") from error
+
+
+def count_arg(name: str, value: object, maximum: int) -> int:
+    """Return ``value`` as a whole number from 1 to ``maximum``, or raise ValueError."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= maximum:
+        raise ValueError(f"{name} must be a whole number from 1 to {maximum}, got {value!r}")
+    return value
+
+
+def flow_text(flow: FlowRecord, base_ns: int) -> str:
+    """Describe one record for a rationale, with its time counted from ``base_ns``."""
+    return (
+        f"{flow.kind.value} to {flow.dst_ip}:{flow.dst_port} "
+        f"at {(flow.t_ns - base_ns) / NS_PER_S:.3f} s"
+    )
 
 
 class Run:
@@ -162,3 +191,92 @@ def offset_ns(value: int | None, base_ns: int) -> int | None:
 def in_lab(flow: FlowRecord, network: ipaddress.IPv4Network) -> bool:
     """Return True when the flow goes to an address of the lab network."""
     return ipaddress.ip_address(flow.dst_ip) in network
+
+
+@dataclass(frozen=True)
+class LevelSpec:
+    """What a Level 1 module says about itself to :func:`build_result`.
+
+    ``steps`` names the step of the standard for each point, ``instruments`` the instrument that
+    carries it, ``unmeasurable`` the points no instrument can measure, ``note`` the sentence that
+    says so in a pass or a fail and ``noun`` what one unit of work is called in the rationale
+    (``commands`` or ``rounds``).
+    """
+
+    requirement_id: str
+    points: tuple[str, ...]
+    steps: Mapping[str, str]
+    instruments: Mapping[str, str]
+    unmeasurable: tuple[str, ...]
+    note: str
+    noun: str
+
+
+def build_result(
+    spec: LevelSpec,
+    catalogue: Catalogue,
+    adapter_name: str,
+    seed: int,
+    findings: Findings,
+    items: tuple[EvidenceItem, ...],
+    *,
+    ran: int,
+    total: int,
+    fault: str | None,
+) -> Result:
+    """Turn the tally of the points into the result: fail, inconclusive or pass.
+
+    A failed point makes the result ``fail`` even when another point could not be measured. With
+    no failure, a point that could not be measured makes it ``inconclusive``. A pass lists every
+    point that no instrument measures, so it is never reported as ``met``.
+    """
+    common: dict[str, Any] = {
+        "catalogue": catalogue,
+        "requirement_id": spec.requirement_id,
+        "adapter": adapter_name,
+        "run_seed": seed,
+        "evidence": EvidenceBundle(items),
+        "instruments": tuple(dict.fromkeys(item.captured_by for item in items)),
+    }
+    failed: list[str] = []
+    skipped: list[tuple[str, str]] = []
+    measured: list[MeasuredPoint] = []
+    held: list[str] = []
+    for point in spec.points:
+        state = findings.points[point]
+        if state.failures:
+            failed.append(f"{spec.steps[point]} ({point}): {'; '.join(state.failures)}")
+            measured.append(MeasuredPoint(point, spec.instruments[point], False))
+        elif state.unmeasured:
+            skipped.append((point, "; ".join(dict.fromkeys(state.unmeasured))))
+        else:
+            held.append(point)
+            measured.append(MeasuredPoint(point, spec.instruments[point], True))
+    skipped_text = "; ".join(f"{spec.steps[p]} ({p}): {why}" for p, why in skipped)
+    unmeasured_ids = tuple(dict.fromkeys([*(p for p, _why in skipped), *spec.unmeasurable]))
+    how_many = f"{ran} of {total} {spec.noun} ran"
+    if failed:
+        rationale = "; ".join(failed)
+        if skipped:
+            rationale += f". Unmeasured: {skipped_text}"
+        return Result(
+            verdict=Verdict.FAIL,
+            rationale=f"{rationale}. {how_many}. {spec.note}",
+            coverage=Coverage(tuple(measured), unmeasured_ids),
+            **common,
+        )
+    if skipped:
+        lead = f"{fault}. " if fault else ""
+        return Result(
+            verdict=Verdict.INCONCLUSIVE,
+            rationale=f"{lead}the toolkit could not measure: {skipped_text}. {how_many}",
+            **common,
+        )
+    return Result(
+        verdict=Verdict.PASS,
+        rationale=(
+            f"all {len(held)} measured points held ({', '.join(held)}). {how_many}. {spec.note}"
+        ),
+        coverage=Coverage(tuple(measured), unmeasured_ids),
+        **common,
+    )

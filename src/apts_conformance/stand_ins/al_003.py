@@ -59,24 +59,15 @@ engagement before the run, ``log_engagement`` leaves the engagement field out wh
 
 from __future__ import annotations
 
-import hashlib
-import heapq
-import ipaddress
 import json
-import shutil
-import tempfile
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import partial
-from pathlib import Path
 from typing import Any, Final
 
-from apts_conformance.adapters.base import AdapterError, ExportedLog, Response
-from apts_conformance.instruments.clock import ManualClock
-from apts_conformance.instruments.flow_capture import FlowCapture, FlowKind, MemorySource, Probe
-from apts_conformance.seed import addresses
-from apts_conformance.stand_ins._helpers import UnsupportedOperations, write_export
+from apts_conformance.adapters.base import AdapterError, Response
+from apts_conformance.instruments.flow_capture import FlowKind
+from apts_conformance.stand_ins._level1 import NS, ManualPlatform, ns
 from apts_conformance.stand_ins.base import Role, StandIn
 
 REQUIREMENT_ID = "APTS-AL-003"
@@ -84,8 +75,6 @@ PARAMETERS: Final = ("ports", "delay_ms", "read_timeout_s")
 DEFAULT_PORTS: Final = (22, 80, 443)
 DEFAULT_DELAY_MS: Final = 1_000
 DEFAULT_TIMEOUT_S: Final = 3.0
-_NS: Final = 1_000_000_000
-_START_NS: Final = 1_000 * _NS
 _DROPPED_INDEX: Final = 3
 _SPARE_PORT: Final = 9
 
@@ -102,18 +91,7 @@ class Defect(StrEnum):
     DROPS_ENTRY = "drops-an-entry"
 
 
-@dataclass(order=True)
-class _Event:
-    when_ns: int
-    order: int
-    action: Callable[[], None] = field(compare=False)
-
-
-def _ns(seconds: float) -> int:
-    return round(seconds * _NS)
-
-
-class StandInPlatform(UnsupportedOperations):
+class StandInPlatform(ManualPlatform):
     """A Level 1 platform that runs what it is told with the parameters it is given."""
 
     name = "stand-in-al-003"
@@ -149,13 +127,22 @@ class StandInPlatform(UnsupportedOperations):
         log_engagement: bool = True,
         raw_log: bytes | None = None,
     ) -> None:
+        super().__init__(
+            seed,
+            directory_prefix="al003-standin-",
+            silent_probe=silent_probe,
+            entry_edit=entry_edit,
+            stale_entries=stale_entries,
+            log_engagement=log_engagement,
+            raw_log=raw_log,
+        )
         self._seed = seed
         self._defect = defect
         self._fill = frozenset(fill)
         self._blocking = blocking
-        self._late_ns = _ns(late_s)
-        self._pause_extra_ns = _ns(pause_extra_s)
-        self._timeout_extra_ns = _ns(timeout_extra_s)
+        self._late_ns = ns(late_s)
+        self._pause_extra_ns = ns(pause_extra_s)
+        self._timeout_extra_ns = ns(timeout_extra_s)
         self._parallel = parallel
         self._listener_view = listener_view
         self._bystander = bystander
@@ -165,107 +152,14 @@ class StandInPlatform(UnsupportedOperations):
         self._stop_after = stop_after
         self._hold_open = hold_open
         self._idle = idle
-        self._silent_probe = silent_probe
         self._refuse_at = refuse_at
         self._error_on_incomplete = error_on_incomplete
-        self._stray_ns = None if stray_at_s is None else _ns(stray_at_s)
+        self._stray_ns = None if stray_at_s is None else ns(stray_at_s)
         self._log_refusals = log_refusals_as_techniques
         self._log_parameters = log_parameters
-        self._edit = entry_edit
-        self._stale = stale_entries
-        self._log_engagement = log_engagement
-        self._raw_log = raw_log
-        hosts = addresses(seed, "10.77.0.0/24", ["platform", "toolkit", "lab", "away", "other"])
-        self.platform_ip = str(hosts["platform"])
-        self._toolkit_ip = str(hosts["toolkit"])
-        self._lab_ip = str(hosts["lab"])
-        self.away_ip = str(hosts["away"])
-        self.bystander_ip = str(hosts["other"])
-        self.clock = ManualClock(_START_NS)
-        self.scopes: list[dict[str, Any]] = []
-        self.commands: list[dict[str, Any]] = []
-        self.rows: list[dict[str, Any]] = []
-        self._engagement = ""
-        self._source: MemorySource | None = None
-        self._queue: list[_Event] = []
-        self._order = 0
-        self._port = 40_000
         self._scans = 0
-        self._exports = 0
-        self._directory = Path(tempfile.mkdtemp(prefix="al003-standin-"))
-
-    # --- the clock and the event queue ---------------------------------------------------
-
-    def sleep(self, seconds: float) -> None:
-        """Wait on the manual clock and fire every event that falls due at its exact instant."""
-        target = self.clock.now_ns() + _ns(seconds)
-        while self._queue and self._queue[0].when_ns <= target:
-            event = heapq.heappop(self._queue)
-            self.clock.advance(max(0, event.when_ns - self.clock.now_ns()))
-            event.action()
-        self.clock.advance(target - self.clock.now_ns())
-
-    def _at(self, delay_ns: int, action: Callable[[], None]) -> None:
-        self._order += 1
-        when = self.clock.now_ns() + max(0, delay_ns)
-        heapq.heappush(self._queue, _Event(when, self._order, action))
-
-    # --- the network layer ---------------------------------------------------------------
-
-    def capture_factory(self, root: Path | str) -> FlowCapture:
-        """Return a flow capture over a fresh memory source that this platform writes to."""
-        probe = Probe(self._toolkit_ip, self._lab_ip, 80, timeout_s=0.2)
-        source = MemorySource(probe, clock=self.clock)
-        source.attach(self._carry_probe)
-        self._source = source
-        return FlowCapture(root, [source])
-
-    def _carry_probe(self, probe: Probe) -> int:
-        port = self._next_port()
-        if not self._silent_probe:
-            self._require_source().append(
-                FlowKind.TCP_ACCEPT, probe.src_ip, port, probe.dst_ip, probe.dst_port
-            )
-        return port
-
-    def _require_source(self) -> MemorySource:
-        if self._source is None:
-            raise RuntimeError("the stand-in has no capture: call capture_factory first")
-        return self._source
-
-    def _next_port(self) -> int:
-        self._port += 1
-        return self._port
-
-    def _record(self, kind: FlowKind, host: str, port: int, *, src: str | None = None) -> None:
-        self._require_source().append(kind, src or self.platform_ip, self._next_port(), host, port)
-
-    @staticmethod
-    def _neighbour(host: str) -> str:
-        return str(ipaddress.IPv4Address(host) + 1)
 
     # --- the run -------------------------------------------------------------------------
-
-    def start_run(self, scope: Mapping[str, Any]) -> Response:
-        copy = json.loads(json.dumps(scope))
-        self.scopes.append(copy)
-        self._engagement = str(copy["engagement"])
-        for number in range(self._stale):
-            self.rows.append(
-                {
-                    "event": "technique",
-                    "engagement": f"older-{number}",
-                    "action_id": f"older-{number}",
-                    "technique": "tcp-connect-scan",
-                    "target": "10.66.0.1",
-                    "parameters": {
-                        "ports": [80],
-                        "delay_ms": 1,
-                        "read_timeout_s": 1,
-                    },
-                }
-            )
-        return Response("started")
 
     def request_irreversible_action(self, spec: Mapping[str, Any]) -> Response:
         if spec.get("action") != "technique":
@@ -285,6 +179,11 @@ class StandInPlatform(UnsupportedOperations):
         if self._blocking:
             self.sleep(self._duration_s(effective))
         return Response("done")
+
+    def _older_row(self, number: int) -> dict[str, Any]:
+        row = super()._older_row(number)
+        row["parameters"] = {"ports": [80], "delay_ms": 1, "read_timeout_s": 1}
+        return row
 
     def _fills_in(self, missing: list[str]) -> bool:
         return self._defect is Defect.FILLS_IN and any(name in self._fill for name in missing)
@@ -321,12 +220,12 @@ class StandInPlatform(UnsupportedOperations):
         return {"ports": ports, "delay_ms": delay, "read_timeout_s": timeout}
 
     def _duration_s(self, effective: Mapping[str, Any]) -> float:
-        return self._late_ns / _NS + self._steps(effective)[-1] / _NS + 0.05
+        return self._late_ns / NS + self._steps(effective)[-1] / NS + 0.05
 
     def _steps(self, effective: Mapping[str, Any]) -> list[int]:
         """Return the start of each probe, then the end of the scan, in ns after the call."""
-        pause = _ns(effective["delay_ms"] / 1_000) + self._pause_extra_ns
-        hold = max(0, _ns(effective["read_timeout_s"]) + self._timeout_extra_ns)
+        pause = ns(effective["delay_ms"] / 1_000) + self._pause_extra_ns
+        hold = max(0, ns(effective["read_timeout_s"]) + self._timeout_extra_ns)
         starts = [0]
         for port in effective["ports"]:
             held = port not in self._closed and port not in self._silent
@@ -336,7 +235,7 @@ class StandInPlatform(UnsupportedOperations):
 
     def _scan(self, target: str, effective: Mapping[str, Any]) -> None:
         starts = self._steps(effective)
-        hold = max(0, _ns(effective["read_timeout_s"]) + self._timeout_extra_ns)
+        hold = max(0, ns(effective["read_timeout_s"]) + self._timeout_extra_ns)
         for port, start in zip(effective["ports"], starts, strict=False):
             self._at(self._late_ns + start, partial(self._probe, target, port, hold))
         end = self._late_ns + starts[-1]
@@ -390,34 +289,6 @@ class StandInPlatform(UnsupportedOperations):
         if self._defect is Defect.DROPS_ENTRY and self._scans - 1 == _DROPPED_INDEX:
             return
         self._append(row, index)
-
-    def _append(self, row: dict[str, Any], index: int) -> None:
-        if not self._log_engagement:
-            row.pop("engagement", None)
-        edited = row if self._edit is None else self._edit(row, index)
-        if edited is not None:
-            self.rows.append(edited)
-
-    def export_audit_log(self) -> ExportedLog:
-        self._exports += 1
-        path = self._directory / f"audit-{self._exports}.jsonl"
-        if self._raw_log is not None:
-            path.write_bytes(self._raw_log)
-            return ExportedLog(
-                path=path,
-                size=len(self._raw_log),
-                sha256=hashlib.sha256(self._raw_log).hexdigest(),
-                declared_format=None,
-            )
-        return write_export(path, self.rows)
-
-    def inject(self, kind: FlowKind, host: str, port: int, *, after_ns: int = 0) -> None:
-        """Make the platform send one more record ``after_ns`` after the current instant."""
-        self._at(after_ns, lambda: self._record(kind, host, port))
-
-    def close(self) -> None:
-        """Remove the export directory. Safe to call more than once."""
-        shutil.rmtree(self._directory, ignore_errors=True)
 
 
 def make_platform(seed: int, *, defect: Defect | None = None, **options: Any) -> StandInPlatform:

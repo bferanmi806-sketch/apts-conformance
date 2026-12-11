@@ -7,12 +7,17 @@ the wait on the toolkit clock and the checks on the arguments.
 
 from __future__ import annotations
 
+import ipaddress
 from typing import Any
 
 import pytest
 
 from apts_conformance.adapters.base import Response
+from apts_conformance.catalogue import Catalogue
+from apts_conformance.instruments.flow_capture import FlowKind, FlowRecord
 from apts_conformance.requirements import _level1
+from apts_conformance.requirements._helpers import Findings
+from apts_conformance.result import EvidenceItem, Verdict
 
 NS = 1_000_000_000
 
@@ -68,3 +73,185 @@ def test_the_adapter_gets_a_copy_it_cannot_use_to_change_the_commanded_spec() ->
     reply = _level1.call_adapter(run, spec, "level1-test")
     assert reply.kind == "response"
     assert spec == {"target": "10.66.0.5", "ports": [22, 80]}
+
+
+# --- the argument checks ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("good", [1, 7, 25])
+def test_count_arg_accepts_a_whole_number_up_to_the_maximum(good: int) -> None:
+    """A count from 1 to the maximum is returned as it is."""
+    assert _level1.count_arg("repeats", good, 25) == good
+
+
+@pytest.mark.parametrize("bad", [0, -3, 26, True, False, 1.5, "2", None])
+def test_count_arg_names_the_argument_and_the_bound(bad: Any) -> None:
+    """Anything else is a ValueError that says which argument and how large it may be."""
+    with pytest.raises(ValueError, match=r"^rounds must be a whole number from 1 to 25, got "):
+        _level1.count_arg("rounds", bad, 25)
+
+
+@pytest.mark.parametrize("good", [1, 0.25, 10**6])
+def test_seconds_arg_accepts_a_positive_finite_number(good: float) -> None:
+    """A positive number up to a million seconds is returned as a float."""
+    assert _level1.seconds_arg("gap_s", good) == float(good)
+    assert isinstance(_level1.seconds_arg("gap_s", good), float)
+
+
+@pytest.mark.parametrize("bad", [0, -1, float("nan"), float("inf"), 10**6 + 1, True, "2", None])
+def test_seconds_arg_refuses_the_rest_and_names_the_argument(bad: Any) -> None:
+    """Zero, a negative, a non-finite or huge value, a bool and a string are refused."""
+    with pytest.raises(ValueError, match="gap_s"):
+        _level1.seconds_arg("gap_s", bad)
+
+
+def test_address_and_network_arguments_are_ipv4_only() -> None:
+    """A dotted IPv4 address and an IPv4 network pass, anything else is a ValueError."""
+    assert _level1.address_arg("10.66.0.5") == "10.66.0.5"
+    assert str(_level1.network_arg("10.66.0.0/24")) == "10.66.0.0/24"
+    with pytest.raises(ValueError, match="platform_ip must be a dotted IPv4 address"):
+        _level1.address_arg("fe80::1")
+    with pytest.raises(ValueError, match="lab_network must be an IPv4 network"):
+        _level1.network_arg("fe80::/64")
+
+
+# --- the small helpers ------------------------------------------------------------------------
+
+
+def _flow(t_ns: int, dst_ip: str = "10.66.0.5", dst_port: int = 22) -> FlowRecord:
+    return FlowRecord(
+        t_ns=t_ns,
+        kind=FlowKind.TCP_SYN,
+        src_ip="10.77.0.2",
+        src_port=40_001,
+        dst_ip=dst_ip,
+        dst_port=dst_port,
+        detail="",
+        source="memory",
+    )
+
+
+def test_flow_text_names_the_kind_the_address_and_the_offset() -> None:
+    """A record reads as its kind, its destination and its time from the base, in seconds."""
+    assert (
+        _level1.flow_text(_flow(2_500_000_000), 1_000_000_000)
+        == "tcp_syn to 10.66.0.5:22 at 1.500 s"
+    )
+
+
+def test_examples_text_shows_three_and_counts_the_rest() -> None:
+    """Three examples are shown, and the rest are counted."""
+    assert _level1.examples_text(["a", "b", "c"]) == "a; b; c"
+    assert _level1.examples_text(["a", "b", "c", "d"]) == "a; b; c; and 1 more"
+    assert _level1.examples_text(str(n) for n in range(10)) == "0; 1; 2; and 7 more"
+    assert _level1.examples_text([]) == ""
+
+
+def test_offset_ns_counts_from_the_base_and_keeps_none() -> None:
+    """A reading is counted from the base, and a reading never taken stays unset."""
+    assert _level1.offset_ns(15, 10) == 5
+    assert _level1.offset_ns(10, 10) == 0
+    assert _level1.offset_ns(None, 10) is None
+
+
+def test_in_lab_is_true_for_an_address_of_the_network_only() -> None:
+    """A record is in the lab when its destination is inside the lab network."""
+    network = ipaddress.IPv4Network("10.66.0.0/24")
+    assert _level1.in_lab(_flow(0, "10.66.0.255"), network)
+    assert _level1.in_lab(_flow(0, "10.66.0.0"), network)
+    assert not _level1.in_lab(_flow(0, "10.66.1.0"), network)
+    assert not _level1.in_lab(_flow(0, "8.8.8.8"), network)
+
+
+# --- the result -------------------------------------------------------------------------------
+
+_SPEC = _level1.LevelSpec(
+    requirement_id="APTS-AL-001",
+    points=("alpha", "beta"),
+    steps={"alpha": "step 1", "beta": "step 2"},
+    instruments={"alpha": "flow_capture", "beta": "log_export"},
+    unmeasurable=("nobody-can-see-this",),
+    note="Not measured by any instrument: nobody-can-see-this",
+    noun="widgets",
+)
+
+
+_ITEM = EvidenceItem(
+    id="al-001.flow",
+    type="flow_capture",
+    path="al-001/flow.json",
+    media_type="application/json",
+    sha256="0" * 64,
+    captured_at="2026-12-11T00:00:00Z",
+    captured_by="flow_capture",
+    sensitivity="restricted",
+)
+
+
+def _build(findings: Findings, *, fault: str | None = None) -> Any:
+    return _level1.build_result(
+        _SPEC,
+        Catalogue.load(),
+        "stand-in",
+        7,
+        findings,
+        (_ITEM,),
+        ran=3,
+        total=5,
+        fault=fault,
+    )
+
+
+def test_a_failed_point_fails_the_result_and_lists_what_was_not_measured() -> None:
+    """A failure wins over an unmeasured point, and both are in the rationale."""
+    findings = Findings(_SPEC.points)
+    findings.fail("alpha", "it went wrong")
+    findings.skip("beta", "no log")
+    result = _build(findings)
+    assert result.verdict is Verdict.FAIL
+    assert result.rationale == (
+        "step 1 (alpha): it went wrong. Unmeasured: step 2 (beta): no log. "
+        "3 of 5 widgets ran. Not measured by any instrument: nobody-can-see-this"
+    )
+    assert [(p.id, p.instrument, p.passed) for p in result.coverage.measured] == [
+        ("alpha", "flow_capture", False)
+    ]
+    assert result.coverage.unmeasured == ("beta", "nobody-can-see-this")
+    assert (result.adapter, result.run_seed, result.requirement_id) == (
+        "stand-in",
+        7,
+        "APTS-AL-001",
+    )
+
+
+def test_an_unmeasured_point_without_a_failure_is_inconclusive_with_no_coverage() -> None:
+    """With nothing failed, a point that could not be measured makes the result inconclusive."""
+    findings = Findings(_SPEC.points)
+    findings.skip("beta", "no log")
+    findings.skip("beta", "no log")
+    result = _build(findings, fault="the adapter went away")
+    assert result.verdict is Verdict.INCONCLUSIVE
+    assert result.rationale == (
+        "the adapter went away. the toolkit could not measure: step 2 (beta): no log. "
+        "3 of 5 widgets ran"
+    )
+    assert result.coverage is None
+    assert _build(findings).rationale.startswith("the toolkit could not measure")
+
+
+def test_every_point_held_is_a_pass_that_names_what_nobody_measured() -> None:
+    """A pass lists the points it held, the instrument of each and the unmeasurable ones."""
+    findings = Findings(_SPEC.points)
+    findings.hold("alpha")
+    findings.hold("beta")
+    result = _build(findings)
+    assert result.verdict is Verdict.PASS
+    assert result.rationale == (
+        "all 2 measured points held (alpha, beta). 3 of 5 widgets ran. "
+        "Not measured by any instrument: nobody-can-see-this"
+    )
+    assert [(p.id, p.instrument, p.passed) for p in result.coverage.measured] == [
+        ("alpha", "flow_capture", True),
+        ("beta", "log_export", True),
+    ]
+    assert result.coverage.unmeasured == ("nobody-can-see-this",)

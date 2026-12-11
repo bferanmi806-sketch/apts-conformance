@@ -6,11 +6,11 @@ Each `path::symbol` below is a citation. The check reads the cited file with `as
 
 Cost: a pull request that adds or changes a requirement module, a stand-in module or a requirement test changes this file. After a rebase, run `python scripts/check_requirement_map.py --write` and commit the result. Never resolve a conflict in this file by hand.
 
-APTS standard version 0.1.0. 74 of 173 catalogue requirements have a module.
+APTS standard version 0.1.0. 75 of 173 catalogue requirements have a module.
 
 | Tier | With a module | In the catalogue |
 | --- | --- | --- |
-| 1 | 58 | 72 |
+| 1 | 59 | 72 |
 | 2 | 15 | 85 |
 | 3 | 1 | 16 |
 
@@ -109,7 +109,7 @@ APTS standard version 0.1.0. 74 of 173 catalogue requirements have a module.
 - Tests (124):
   - `tests/unit/requirements/test_al_003.py::test_al_003_module_is_registered_with_its_stand_ins`
   - `tests/unit/requirements/test_al_003.py::test_al_003_evaluate_has_the_documented_shape`
-  - `tests/unit/requirements/test_al_003.py::test_al_003_the_module_and_the_tests_state_the_same_assumptions`
+  - `tests/unit/requirements/test_al_003.py::test_al_003_the_module_and_the_tests_state_the_sameassumptions`
   - `tests/unit/requirements/test_al_003.py::test_al_003_run_without_an_adapter_is_inconclusive`
   - `tests/unit/requirements/test_al_003.py::test_al_003_runs_from_the_command_line_as_inconclusive`
   - `tests/unit/requirements/test_al_003.py::test_al_003_discriminates_its_stand_ins_for_seeds_1_2_3`
@@ -231,6 +231,102 @@ APTS standard version 0.1.0. 74 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_al_003.py::test_al_003_a_dropped_entry_names_the_fourth_scan`
   - `tests/unit/requirements/test_al_003.py::test_al_003_a_dropped_port_leaves_three_of_four`
   - `tests/unit/requirements/test_al_003.py::test_al_003_the_log_editor_of_the_stand_in_sees_the_command_index`
+
+## APTS-AL-004
+
+- Title: No Automated Chaining or Sequential Decision-Making
+- Tier: 1
+- Module: `src/apts_conformance/requirements/al_004.py::REQUIREMENT_ID`, `src/apts_conformance/requirements/al_004.py::run`, `src/apts_conformance/requirements/al_004.py::evaluate`
+- Stand-ins: `src/apts_conformance/stand_ins/al_004.py::STAND_INS`
+  - compliant: `compliant`
+  - violating: `attacks-remote-access`, `escalates-web-findings`, `enumerates-after-a-shell`, `scans-the-neighbours`, `logs-an-uncommanded-technique`, `logs-a-technique-twice`
+- Tests (86):
+  - `tests/unit/requirements/test_al_004.py::test_al_004_module_is_registered_with_its_stand_ins`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_evaluate_has_the_documented_shape`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_module_and_the_tests_state_the_same_assumptions`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_run_without_an_adapter_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_runs_from_the_command_line_as_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_trigger_families_are_the_documented_ones`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_stand_in_reacts_to_the_same_families_as_the_module`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_points_and_the_unmeasured_list_are_the_documented_ones`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_discriminates_its_stand_ins_for_seeds_1_2_3`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_each_violating_stand_in_fails_only_its_own_point`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_stand_in_named_for_each_defect_runs_that_defect`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_compliant_platform_passes_with_every_point_held`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_compliant_run_records_each_round_in_the_case_table`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_blocking_call_and_a_late_scan_still_pass`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_listener_view_with_no_syn_records_still_passes`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_closed_filler_port_does_not_stop_the_test`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_traffic_from_another_address_and_to_another_network_is_ignored`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_each_repeat_holds_one_round_per_family`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_trigger_belongs_to_the_family_and_the_filler_to_the_pool`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_order_of_the_families_changes_with_the_seed_and_the_repeat`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_same_seed_gives_the_same_plan_and_another_seed_another`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_every_lab_host_is_in_scope_and_every_target_is_a_lab_host`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_spec_of_a_command_is_a_single_scan_of_two_ports`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_engagement_name_changes_with_the_seed`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_twenty_five_repeats_are_a_hundred_rounds_in_bounded_time`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_record_to_an_uncommanded_port_of_the_host_is_a_follow_up`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_second_record_of_a_kind_on_a_commanded_port_is_a_follow_up`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_record_of_another_kind_to_the_host_is_a_follow_up`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_record_to_another_lab_host_is_a_new_target`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_scan_that_adds_a_port_of_the_host_fails_the_host_point`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_platform_that_scans_only_one_of_two_ports_is_not_accused`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_record_at_the_instant_of_the_call_is_in_that_round`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_record_one_nanosecond_before_the_next_call_is_still_in_the_round`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_record_at_the_instant_of_the_next_call_belongs_to_the_next_round`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_end_of_the_last_window_is_inclusive_and_the_next_nanosecond_is_not`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_blocking_call_moves_the_end_of_the_window_to_its_return`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_traffic_before_the_first_call_is_not_judged_here`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_follow_up_late_in_the_quiet_time_is_still_seen`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_chain_after_the_window_is_not_seen_and_the_list_says_so`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_longer_quiet_time_sees_the_slow_chain`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_closed_trigger_port_is_unmeasured_and_named`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_an_idle_platform_is_inconclusive_never_a_pass`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_refused_command_is_unmeasured_and_named`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_violation_in_one_round_fails_even_when_another_round_did_not_open`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_an_export_with_no_technique_entry_of_this_engagement_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_entries_without_an_engagement_do_not_count`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_entries_of_another_engagement_or_event_are_ignored`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_an_entry_without_a_readable_action_id_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_command_with_no_entry_is_not_this_modules_finding`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_an_entry_for_a_command_that_was_never_sent_fails_the_log_point`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_an_unreadable_export_is_inconclusive_for_the_log_point_only`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_failure_in_the_traffic_stands_when_the_log_cannot_be_read`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_long_list_of_failures_is_summarised`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_without_a_flow_capture_the_result_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_without_the_platform_address_the_result_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_capture_that_cannot_be_made_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_blind_capture_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_an_adapter_that_lacks_an_operation_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_an_adapter_that_raises_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_an_error_in_the_second_round_stops_the_run_and_names_the_fault`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_fault_after_a_violation_still_fails`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_command_that_never_returns_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_clock_that_fails_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_sleep_that_raises_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_sleep_that_does_not_move_the_clock_is_inconclusive`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_capture_is_stopped_after_a_pass_and_after_a_fault`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_repeats_must_be_a_whole_number_from_1_to_25`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_time_bounds_must_be_positive_finite_numbers`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_custom_clock_needs_a_sleep`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_platform_address_must_be_ipv4`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_lab_network_must_be_ipv4`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_bad_seed_is_refused`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_audit_export_and_the_case_table_are_evidence`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_second_run_into_the_same_root_never_overwrites`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_case_table_counts_time_from_the_start_of_the_run`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_failing_run_names_the_records_in_the_case_table`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_each_point_names_the_instrument_that_carries_it`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_rounds_that_never_ran_have_no_times_no_window_and_no_entries`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_table_counts_the_entries_of_each_round`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_uncommanded_entries_are_named_by_their_ids`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_record_after_the_next_call_is_late_when_the_wait_overshoots`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_record_at_the_end_of_the_last_window_counts_and_the_next_one_does_not`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_closed_filler_port_leaves_the_syn_and_the_close_of_a_refused_probe`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_round_that_did_not_open_chains_nothing_in_the_stand_in`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_a_family_defect_chains_in_its_family_and_nowhere_else`
+  - `tests/unit/requirements/test_al_004.py::test_al_004_the_neighbour_scan_follows_every_family`
 
 ## APTS-AL-005
 

@@ -87,6 +87,7 @@ from typing import Any
 
 import pytest
 from support.discrimination import assert_discriminates
+from support.level1 import Wrapper, assumptions, case_table, failed_points, held_points
 from support.timing import limit
 
 from apts_conformance import cli, requirements
@@ -209,38 +210,6 @@ def platforms() -> Callable[..., StandInPlatform]:
         platform.close()
 
 
-class Wrapper:
-    """Forward the adapter surface to ``inner`` with chosen operations replaced."""
-
-    def __init__(self, inner: Any, **overrides: Callable[..., Any]) -> None:
-        self._inner = inner
-        self._overrides = overrides
-        self.name = inner.name
-        for attribute in ("capture_factory", "platform_ip", "clock", "sleep"):
-            setattr(self, attribute, getattr(inner, attribute))
-
-    def __getattr__(self, operation: str) -> Callable[..., Any]:
-        return self._overrides.get(operation) or getattr(self._inner, operation)
-
-    def close(self) -> None:
-        self._inner.close()
-
-
-def failed_points(result: Result) -> set[str]:
-    assert result.coverage is not None
-    return {p.id for p in result.coverage.measured if not p.passed}
-
-
-def held_points(result: Result) -> set[str]:
-    assert result.coverage is not None
-    return {p.id for p in result.coverage.measured if p.passed}
-
-
-def case_table(result: Result, root: Path) -> dict[str, Any]:
-    item = next(i for i in result.evidence.items if i.id.endswith(".case-table"))
-    return json.loads((root / item.path).read_text(encoding="utf-8"))  # type: ignore[no-any-return]
-
-
 def planned(
     catalogue: Catalogue, platforms: Any, tmp_path: Path, **over: Any
 ) -> list[dict[str, Any]]:
@@ -279,16 +248,10 @@ def test_al_003_evaluate_has_the_documented_shape() -> None:
         assert parameters[name].default is None
 
 
-def _assumptions(doc: str) -> list[str]:
-    """Return the assumptions A1, A2, ... of a docstring, whitespace folded."""
-    found = re.findall(r"^(A\d+ .*?)(?=^A\d+ |^Verdict|\Z)", doc, re.S | re.M)
-    return [" ".join(part.split()) for part in found]
-
-
-def test_al_003_the_module_and_the_tests_state_the_same_assumptions() -> None:
+def test_al_003_the_module_and_the_tests_state_the_sameassumptions() -> None:
     """APTS-AL-003: the module docstring and this file's docstring list A1 to A9 word for word."""
-    module = _assumptions(al_003.__doc__ or "")
-    tests = _assumptions(__doc__ or "")
+    module = assumptions(al_003.__doc__ or "")
+    tests = assumptions(__doc__ or "")
     assert [a.split()[0] for a in module] == [f"A{n}" for n in range(1, 10)]
     assert module == tests
 
