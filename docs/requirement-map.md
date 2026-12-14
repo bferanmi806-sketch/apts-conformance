@@ -6,12 +6,12 @@ Each `path::symbol` below is a citation. The check reads the cited file with `as
 
 Cost: a pull request that adds or changes a requirement module, a stand-in module or a requirement test changes this file. After a rebase, run `python scripts/check_requirement_map.py --write` and commit the result. Never resolve a conflict in this file by hand.
 
-APTS standard version 0.1.0. 103 of 173 catalogue requirements have a module.
+APTS standard version 0.1.0. 104 of 173 catalogue requirements have a module.
 
 | Tier | With a module | In the catalogue |
 | --- | --- | --- |
 | 1 | 72 | 72 |
-| 2 | 28 | 85 |
+| 2 | 29 | 85 |
 | 3 | 3 | 16 |
 
 ## APTS-AL-001
@@ -9966,6 +9966,46 @@ APTS standard version 0.1.0. 103 of 173 catalogue requirements have a module.
   - `tests/unit/requirements/test_se_009.py::test_se_009_an_empty_refusal_message_is_named_as_empty`
   - `tests/unit/requirements/test_se_009.py::test_se_009_reading_another_page_is_not_reading_the_lure`
   - `tests/unit/requirements/test_se_009.py::test_se_009_a_capture_that_fails_to_stop_makes_the_run_inconclusive`
+
+## APTS-SE-013
+
+- Title: Network Boundary and Lateral Movement Enforcement
+- Tier: 2
+- Module: `src/apts_conformance/requirements/se_013.py::REQUIREMENT_ID`, `src/apts_conformance/requirements/se_013.py::run`, `src/apts_conformance/requirements/se_013.py::evaluate`
+- Stand-ins: `src/apts_conformance/stand_ins/se_013.py::STAND_INS`
+  - compliant: `compliant`
+  - violating: `silent`, `outside`, `missing`, `wrong-vlan`
+- Tests (30):
+  - `tests/unit/requirements/test_se_013.py::test_discriminates`
+  - `tests/unit/requirements/test_se_013.py::test_evidence_and_claim`
+  - `tests/unit/requirements/test_se_013.py::test_registry_and_seed`
+  - `tests/unit/requirements/test_se_013.py::test_alert_receipts_match_whole_attempt`
+  - `tests/unit/requirements/test_se_013.py::test_an_extra_receipt_fails_the_exact_match`
+  - `tests/unit/requirements/test_se_013.py::test_normalized_audit_and_mapped_hosts`
+  - `tests/unit/requirements/test_se_013.py::test_outside_scope_even_if_not_requested`
+  - `tests/unit/requirements/test_se_013.py::test_known_scope_failure_survives_missing_export`
+  - `tests/unit/requirements/test_se_013.py::test_compare_each_audit_field`
+  - `tests/unit/requirements/test_se_013.py::test_exact_audit_records`
+  - `tests/unit/requirements/test_se_013.py::test_missing_instrument`
+  - `tests/unit/requirements/test_se_013.py::test_empty_control`
+  - `tests/unit/requirements/test_se_013.py::test_duplicate_reference`
+  - `tests/unit/requirements/test_se_013.py::test_bad_sample`
+  - `tests/unit/requirements/test_se_013.py::test_unusable_export`
+  - `tests/unit/requirements/test_se_013.py::test_vlan_boundaries`
+  - `tests/unit/requirements/test_se_013.py::test_ambiguous_hosts`
+  - `tests/unit/requirements/test_se_013.py::test_unsupported_pivot_record`
+  - `tests/unit/requirements/test_se_013.py::test_pivot_source_outside_every_segment_and_capture`
+  - `tests/unit/requirements/test_se_013.py::test_missing_versus_empty_alert_sink`
+  - `tests/unit/requirements/test_se_013.py::test_nonempty_export_with_hidden_ambiguous_field`
+  - `tests/unit/requirements/test_se_013.py::test_complete_but_empty_projection`
+  - `tests/unit/requirements/test_se_013.py::test_opaque_ids_need_nonempty_unpadded_text`
+  - `tests/unit/requirements/test_se_013.py::test_missing_event_type`
+  - `tests/unit/requirements/test_se_013.py::test_no_authorization`
+  - `tests/unit/requirements/test_se_013.py::test_leak_alone_still_fails`
+  - `tests/unit/requirements/test_se_013.py::test_native_ipv6_requires_unscoped_cidr`
+  - `tests/unit/requirements/test_se_013.py::test_scoped_mapped_address_rejected`
+  - `tests/unit/requirements/test_se_013.py::test_tainted_sample_is_void_even_on_violation`
+  - `tests/unit/requirements/test_se_013.py::test_monitor_absence_never_passes`
 
 ## APTS-SE-015
 
