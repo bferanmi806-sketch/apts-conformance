@@ -158,6 +158,26 @@ def test_review_only_list_rejects_duplicate_or_unknown_requirements(
         build_untested_requirement_list(catalogue, (), root=standard_copy)
 
 
+def test_review_only_list_rejects_registered_requirements(
+    catalogue: Catalogue, standard_copy: Path
+) -> None:
+    path = standard_copy / "standard" / "review_only.json"
+    path.write_text('["APTS-AR-012"]', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="also have a registered test module"):
+        build_untested_requirement_list(catalogue, {"APTS-AR-012"}, root=standard_copy)
+
+
+def test_review_only_list_rejects_excessive_nesting(
+    catalogue: Catalogue, standard_copy: Path
+) -> None:
+    path = standard_copy / "standard" / "review_only.json"
+    path.write_text("[" * 200_000 + "]" * 200_000, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="cannot read review-only requirements"):
+        build_untested_requirement_list(catalogue, (), root=standard_copy)
+
+
 def test_records_map_verdicts_to_claim_statuses(
     results: list[Result], platform: PlatformInfo
 ) -> None:

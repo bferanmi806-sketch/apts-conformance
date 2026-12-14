@@ -28,6 +28,8 @@ What the claim contains
 ``untested_requirements``
     Every catalogue requirement without a registered test module, with reason ``no_module``
     or ``review_only``. The latter IDs are maintained in ``standard/review_only.json``.
+    A registered requirement absent from all four result lists did not appear in this run's
+    results.
 ``evidence``
     The evidence items that the records and the inconclusive entries cite, as
     ``id``, ``type``, ``path_or_uri``, ``sha256``, ``captured_at`` and ``sensitivity``.
@@ -94,7 +96,7 @@ def build_untested_requirement_list(
     review_only_path = base / "standard" / "review_only.json"
     try:
         review_only = json.loads(review_only_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as error:
         raise UntestedRequirementsError(
             f"cannot read review-only requirements at {review_only_path}: {error}"
         ) from error
@@ -114,6 +116,13 @@ def build_untested_requirement_list(
                 f"review-only requirement {requirement_id!r} is not in the APTS catalogue"
             ) from error
         review_only_ids.add(requirement_id)
+
+    overlap = review_only_ids & registered
+    if overlap:
+        raise UntestedRequirementsError(
+            "review-only requirements also have a registered test module: "
+            + ", ".join(sorted(overlap))
+        )
 
     return [
         {
@@ -191,6 +200,11 @@ def build_claim(
     from different standard or toolkit versions, invalid review-only metadata, or two
     different evidence items that share an id. A claim that hides any of these would mislead
     its reader.
+
+    ``root`` selects the pinned catalogue and its review-only metadata. When omitted, the
+    repository's default root is used. Building a claim discovers this toolkit's registered
+    modules against that catalogue so ``untested_requirements`` accounts for the full
+    catalogue, not only the supplied results.
     """
     collected = list(results)
     for result in collected:
