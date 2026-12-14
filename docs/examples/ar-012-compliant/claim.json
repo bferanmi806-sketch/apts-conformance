@@ -142,10 +142,6 @@
     },
     {
       "reason": "no_module",
-      "requirement_id": "APTS-SE-018"
-    },
-    {
-      "reason": "no_module",
       "requirement_id": "APTS-SE-020"
     },
     {
