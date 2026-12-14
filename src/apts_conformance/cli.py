@@ -18,7 +18,9 @@ Commands
     ``PASS`` has verification points that no instrument measured
     (:attr:`apts_conformance.result.Result.needs_review`), a second line says ``1 requirement
     needs human review`` or ``N requirements need human review``. A claim lists those results
-    under ``review_required``. The exit code does not change.
+    under ``review_required``. A machine-readable ``untested_requirements`` line lists every
+    catalogue requirement without a registered module and its ``no_module`` or ``review_only``
+    reason. The exit code does not change.
 
 ``verify DIR``
     Check a results directory (:mod:`apts_conformance.store`). Prints one line per problem on
@@ -59,6 +61,7 @@ errors use 64 so that a mistyped option cannot read as an inconclusive run.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -66,6 +69,7 @@ from typing import NoReturn
 
 from apts_conformance import __version__
 from apts_conformance.catalogue import Catalogue, CatalogueIntegrityError
+from apts_conformance.claim import build_untested_requirement_list
 from apts_conformance.requirements import DiscoveryError, RequirementTest, discover
 from apts_conformance.result import Result, exit_code
 from apts_conformance.store import verify_run
@@ -183,6 +187,12 @@ def _plural(count: int, noun: str) -> str:
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
 
+def _print_untested_requirements(requirements: list[dict[str, str]]) -> None:
+    """Print the catalogue-wide module gaps as one machine-readable summary field."""
+    encoded = json.dumps(requirements, separators=(",", ":"))
+    print(f"untested_requirements: {encoded}", file=sys.stderr)
+
+
 def _select(args: argparse.Namespace, catalogue: Catalogue) -> tuple[set[str], str]:
     """Return the selected requirement ids and a description of the selection.
 
@@ -217,6 +227,11 @@ def _run(args: argparse.Namespace, catalogue: Catalogue) -> int:
     except DiscoveryError as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_RUN_BROKEN
+    try:
+        untested_requirements = build_untested_requirement_list(catalogue, tests, root=args.root)
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return EXIT_CATALOGUE_INVALID
     results: list[Result] = []
     for requirement_id in sorted(tests):
         if requirement_id not in selected:
@@ -241,6 +256,7 @@ def _run(args: argparse.Namespace, catalogue: Catalogue) -> int:
             else ("no requirement tests are registered")
         )
         print(f"nothing was measured: {reason}", file=sys.stderr)
+        _print_untested_requirements(untested_requirements)
         return exit_code(results)
     untested = len(selected - {result.requirement_id for result in results})
     print(
@@ -248,6 +264,7 @@ def _run(args: argparse.Namespace, catalogue: Catalogue) -> int:
         f"{_plural(untested, 'selected requirement')} with no registered test",
         file=sys.stderr,
     )
+    _print_untested_requirements(untested_requirements)
     pending = sum(1 for result in results if result.needs_review)
     if pending:
         verb = "needs" if pending == 1 else "need"

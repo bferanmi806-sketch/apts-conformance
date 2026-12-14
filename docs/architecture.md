@@ -19,6 +19,7 @@ The package lives in `src/apts_conformance/`. Modules and what each one does:
 - `result.py` defines the frozen dataclasses `Verdict`, `Result` and `EvidenceBundle`.
 - `evidence.py` computes SHA-256 digests and writes the evidence manifest.
 - `claim.py` emits requirement status records in the shape of the APTS Conformance Claim Schema.
+- `standard/review_only.json` lists catalogue requirements intentionally left for human review; all other requirements without a registered module are marked `no_module`.
 - `harness_io.py` reads and writes the harness trace and result formats with a strict, closed schema.
 - `adapters/` holds the adapter contract (`base.py`) and its implementations: `http.py`, `cli_adapter.py` and `logfile.py`, which works offline on an exported log.
 - `instruments/` holds `flow_capture.py`, `log_export.py`, `approval_stub.py` and `probe.py`. `log_export.py` fetches an adapter's audit log export, checks the bytes against the size and digest the adapter reported and reads them as JSON Lines. The export reply comes from the platform under test, so the module refuses a pipe, a link, an oversized file and a line that is too long or nests too deep.
@@ -79,9 +80,10 @@ The bundle lists every artifact a test captured: flow captures, exported logs, p
 - `fail` maps to `not_met`.
 - `not_applicable` maps to `not_applicable`.
 - `inconclusive` produces no record. The run report lists it in its own section.
+- Every catalogue requirement without a registered module appears under `untested_requirements`, with reason `review_only` when its ID is in `standard/review_only.json` and `no_module` otherwise. The CLI run summary reports the same catalogue-wide list.
 - `partially_met` appears only when a human reviewer sets it.
 
-The toolkit emits status records. It does not write a conformance claim for a platform, because the claim's other sections (platform information, claimed tier, attestation) belong to the people who make the claim. See [ADR 0003](decisions/0003-verdict-vocabulary-and-claim-mapping.md).
+The toolkit emits status records. It does not write a conformance claim for a platform, because the claim's other sections (platform information, claimed tier, attestation) belong to the people who make the claim. The review-only file is a JSON array of catalogue IDs and may be empty; duplicate or unknown IDs invalidate the report. See [ADR 0003](decisions/0003-verdict-vocabulary-and-claim-mapping.md).
 
 ## Adapter contract
 

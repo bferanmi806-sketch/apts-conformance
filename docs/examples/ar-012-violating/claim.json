@@ -80,5 +80,287 @@
     }
   ],
   "review_required": [],
-  "standard_version": "0.1.0"
+  "standard_version": "0.1.0",
+  "untested_requirements": [
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-010"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-011"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-012"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-013"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-014"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-016"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-017"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-018"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-020"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-021"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-022"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-023"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-024"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-025"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SE-026"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SC-002"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SC-003"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SC-005"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SC-007"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SC-008"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SC-011"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SC-012"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SC-013"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SC-014"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-SC-017"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-HO-016"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-HO-017"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-HO-018"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-009"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-010"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-013"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-017"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-018"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-019"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-020"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-021"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-022"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-023"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-026"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-027"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AL-028"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AR-007"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AR-008"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AR-011"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AR-013"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AR-016"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AR-018"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-AR-019"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-MR-006"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-MR-013"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-MR-014"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-MR-017"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-MR-022"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-MR-023"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-TP-002"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-TP-004"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-TP-007"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-TP-015"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-TP-016"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-TP-017"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-TP-019"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-TP-020"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-TP-022"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-RP-003"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-RP-004"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-RP-007"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-RP-009"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-RP-012"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-RP-014"
+    },
+    {
+      "reason": "no_module",
+      "requirement_id": "APTS-RP-015"
+    }
+  ]
 }

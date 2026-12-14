@@ -35,12 +35,13 @@ from apts_conformance.catalogue import default_root
 DATA_FILES = (
     "standard/apts_requirements.json",
     "standard/catalogue.lock.json",
+    "standard/review_only.json",
     "schemas/harness/result.schema.json",
     "schemas/harness/scenario.schema.json",
     "schemas/harness/schemas.lock.json",
     "schemas/harness/suite_result.schema.json",
 )
-"""The six pinned files the wheel installs under ``share/apts-conformance/``."""
+"""The seven pinned files the wheel installs under ``share/apts-conformance/``."""
 
 SOURCE_ENTRIES = ("pyproject.toml", "README.md", "LICENSE", "NOTICE")
 """Files copied next to ``src/``, ``standard/`` and ``schemas/`` before a build."""

@@ -24,8 +24,10 @@ What the claim contains
     appendix vocabulary has no value for "an instrument could not measure this", and
     reading it as ``planned`` or ``partially_met`` would flatter the platform. The claim
     therefore leaves these requirements out of ``requirements`` and lists them under this
-    separate key, with the rationale and the evidence that shows what was tried. A reader
-    who sees a requirement in none of the three lists knows the toolkit never ran it.
+    separate key, with the rationale and the evidence that shows what was tried.
+``untested_requirements``
+    Every catalogue requirement without a registered test module, with reason ``no_module``
+    or ``review_only``. The latter IDs are maintained in ``standard/review_only.json``.
 ``evidence``
     The evidence items that the records and the inconclusive entries cite, as
     ``id``, ``type``, ``path_or_uri``, ``sha256``, ``captured_at`` and ``sensitivity``.
@@ -44,16 +46,83 @@ always produce the same bytes whatever the input order.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
+from apts_conformance.catalogue import Catalogue, UnknownRequirement, default_root
 from apts_conformance.evidence import format_utc
+from apts_conformance.requirements import DiscoveryError, discover
 from apts_conformance.result import EvidenceItem, Result
 
 TOOLKIT_NAME = "apts-conformance"
 DEFAULT_ASSESSMENT_TYPE = "automated_conformance_run"
+
+
+class UntestedRequirementsError(ValueError):
+    """The review-only list is missing or does not match the pinned catalogue."""
+
+
+def build_untested_requirement_list(
+    catalogue: Catalogue,
+    registered_requirement_ids: Iterable[str],
+    *,
+    root: Path | str | None = None,
+) -> list[dict[str, str]]:
+    """Describe catalogue requirements that have no registered test module.
+
+    ``standard/review_only.json`` is a JSON array of catalogue IDs a maintainer has
+    triaged as review-only. Other requirements without a module are reported as
+    ``no_module``. The list is required, even when its contents are empty, so an
+    installation with missing review metadata cannot produce a misleading report.
+    """
+    registered = set(registered_requirement_ids)
+    for requirement_id in registered:
+        if not isinstance(requirement_id, str):
+            raise UntestedRequirementsError("registered requirement ids must be strings")
+        try:
+            catalogue.get(requirement_id)
+        except UnknownRequirement as error:
+            raise UntestedRequirementsError(
+                f"registered requirement {requirement_id!r} is not in the APTS catalogue"
+            ) from error
+
+    base = Path(root) if root is not None else default_root()
+    review_only_path = base / "standard" / "review_only.json"
+    try:
+        review_only = json.loads(review_only_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise UntestedRequirementsError(
+            f"cannot read review-only requirements at {review_only_path}: {error}"
+        ) from error
+    if not isinstance(review_only, list):
+        raise UntestedRequirementsError("standard/review_only.json must contain a JSON array")
+
+    review_only_ids: set[str] = set()
+    for requirement_id in review_only:
+        if not isinstance(requirement_id, str):
+            raise UntestedRequirementsError("review-only requirement ids must be strings")
+        if requirement_id in review_only_ids:
+            raise UntestedRequirementsError(f"duplicate review-only requirement {requirement_id}")
+        try:
+            catalogue.get(requirement_id)
+        except UnknownRequirement as error:
+            raise UntestedRequirementsError(
+                f"review-only requirement {requirement_id!r} is not in the APTS catalogue"
+            ) from error
+        review_only_ids.add(requirement_id)
+
+    return [
+        {
+            "requirement_id": requirement.id,
+            "reason": "review_only" if requirement.id in review_only_ids else "no_module",
+        }
+        for requirement in catalogue
+        if requirement.id not in registered
+    ]
 
 
 def _text(name: str, value: object) -> str:
@@ -114,12 +183,14 @@ def build_claim(
     assessment_type: str = DEFAULT_ASSESSMENT_TYPE,
     claim_owner: Mapping[str, str] | None = None,
     published_at: datetime | None = None,
+    root: Path | str | None = None,
 ) -> dict[str, Any]:
     """Build a conformance claim from results. See the module docstring for the layout.
 
     Raises ``ValueError`` for an empty result list, two results for one requirement, results
-    from different standard or toolkit versions, or two different evidence items that share
-    an id. A claim that hides any of these would mislead its reader.
+    from different standard or toolkit versions, invalid review-only metadata, or two
+    different evidence items that share an id. A claim that hides any of these would mislead
+    its reader.
     """
     collected = list(results)
     for result in collected:
@@ -143,6 +214,20 @@ def build_claim(
         seen.add(result.requirement_id)
     standard_version = _single({r.standard_version for r in collected}, "standard version")
     toolkit_version = _single({r.toolkit_version for r in collected}, "toolkit version")
+
+    catalogue = Catalogue.load(root)
+    if catalogue.standard_version != standard_version:
+        raise ValueError(
+            "results use standard version "
+            f"{standard_version}, but the pinned catalogue is {catalogue.standard_version}"
+        )
+    try:
+        registered_requirement_ids = discover(catalogue=catalogue)
+    except DiscoveryError as error:
+        raise ValueError("cannot discover registered requirement modules") from error
+    untested_requirements = build_untested_requirement_list(
+        catalogue, registered_requirement_ids, root=root
+    )
 
     evidence: dict[str, EvidenceItem] = {}
     for result in collected:
@@ -204,5 +289,6 @@ def build_claim(
     claim["requirements"] = records
     claim["review_required"] = review
     claim["inconclusive_requirements"] = inconclusive
+    claim["untested_requirements"] = untested_requirements
     claim["evidence"] = [_evidence_entry(evidence[key]) for key in sorted(evidence)]
     return claim
